@@ -62,14 +62,16 @@ body.demo #demoTag{display:block}
 .wx-sub{font-size:1.1em;font-weight:600;margin-top:.15em;white-space:nowrap}
 .sub{font-size:.84em;font-weight:500}
 .box{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:.6em .75em}
-#wxWindBox{display:none;margin-top:.8em}#wx.wind #wxWindBox{display:block}
+.wx-vane{display:none;text-align:center;margin-left:.9em;line-height:1.15}#wx.wind .wx-vane{display:block}
+.wx-vane .vs{font-size:1.5em;font-weight:700;margin-top:.15em;white-space:nowrap;font-variant-numeric:tabular-nums}.wx-vane .vs small{font-size:.55em;margin-left:.2em}
+.wx-vane .vd{font-size:1em;font-weight:600;white-space:nowrap}
 .lab{font-size:.72em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:.6em}
 .big{font-size:1.65em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .big small{font-size:.5em;font-weight:600;margin-left:.15em}
 .live{font-size:.9em;letter-spacing:.04em;padding:.1em .6em;border-radius:99px;background:#555;color:#fff;text-shadow:none}
 .live.on{background:var(--green);color:#04230f}
 .windrow{display:flex;align-items:center;gap:.7em;margin-top:.2em}
-#dial{width:4.5em;height:4.5em;flex:none}
+#dial{width:5.4em;height:5.4em;display:block;margin:0 auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
 #dialPtr{transition:transform 1.2s cubic-bezier(.3,.9,.3,1);transform-origin:50px 50px}
 .strip{display:none;gap:.25em;margin-top:.8em;padding-top:.7em;border-top:1px solid var(--line)}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,1fr);min-width:20em}
@@ -169,20 +171,15 @@ html.android .pop{background:rgba(20,25,35,.97)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div></div>
-  <div class="wx-line">High <span id="wxHi">--°</span></div>
-  <div class="wx-rate st" id="wxRate">&nbsp;</div>
-  <div class="wx-sub">Rain today <span class="st" id="wxRain">--</span></div>
-    <div class="box" id="wxWindBox"><div class="lab">Wind <span class="live" id="wxLive">Waiting</span></div>
-      <div class="windrow">
-        <svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
+  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div>
+    <div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
           <text x="50" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">N</text>
           <g id="dialPtr"><path d="M50 34 L62 8 L50 14 L38 8 Z" fill="#f4b942" stroke="#111" stroke-width="1.2"/><path d="M50 32V50" stroke="#f4b942" stroke-width="4" stroke-linecap="round"/></g>
-          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg>
-        <div><div class="big st"><span id="wxWind">--</span><small>km/h</small></div><div class="sub">From <span class="st" id="wxDir">--</span></div><div class="sub">Gust <span class="st" id="wxGust">--</span> km/h</div></div>
-      </div>
-    </div>
+          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div>
+  <div class="wx-line">High <span id="wxHi">--°</span></div>
+  <div class="wx-rate st" id="wxRate">&nbsp;</div>
+  <div class="wx-sub">Rain today <span class="st" id="wxRain">--</span></div>
   <div class="strip" id="wxDays"></div>
 </div>
 
@@ -235,7 +232,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
       <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
       <div class="fld"><label>Corner</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather in the bottom left corner">Bottom left</button><button data-v="right" data-hint="Weather in the bottom right corner">Bottom right</button></div></div>
       <div class="fld"><label>Size (weather and clock)</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
-      <div class="fld"><label>Show wind</label><div><button class="sw" id="oWind" data-hint="Add the live wind dial to the weather panel"></button></div></div>
+      <div class="fld"><label>Show wind vane</label><div><button class="sw" id="oWind" data-hint="Show the live wind vane beside the temperature"></button></div></div>
       <div class="fld"><label>Show 5-day forecast</label><div><button class="sw" id="oDays" data-hint="Add the 5-day forecast to the weather panel"></button></div></div>
     </section>
     <section>
@@ -271,11 +268,11 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.3';
+const VERSION='1.4';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',corner:'left',size:'m',showWx:true,showWind:false,showDays:false,showClock:true,clockCorner:'left'},JSON.parse(store.get(LS.set)||'{}'));
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',corner:'left',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left'},JSON.parse(store.get(LS.set)||'{}'));
 const saveS=()=>store.set(LS.set,JSON.stringify(S));
 let DEMO=new URLSearchParams(location.search).has('demo');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -473,7 +470,7 @@ function demoWeather(gen){
     hourly:Array.from({length:8},(_,i)=>({time:t+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
-function paintWxVisible(){$('wx').className=(S.corner==='right'?'right ':'')+S.size+(S.showWind?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');
+function paintWxVisible(){$('wx').className=(S.corner==='right'?'right ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
@@ -491,7 +488,7 @@ function paintSettings(){
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
-  seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','showWind',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
+  seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
 function openSettings(){paintSettings();$('settings').classList.add('show');hideBar()}
