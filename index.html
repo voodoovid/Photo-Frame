@@ -203,6 +203,46 @@ html.android .pop{background:rgba(20,25,35,.97)}
   <header><h2>Settings</h2><button class="btn pri" id="sDone" data-hint="Close Settings and return to the slideshow">Done</button></header>
   <div class="body">
     <section>
+      <h3>Slideshow</h3>
+      <div class="fld"><label for="oInt">Seconds per photo</label><select id="oInt"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option>120</option><option>300</option></select></div>
+      <div class="fld"><label>Shuffle</label><div><button class="sw" id="oShuf" data-hint="Show photos in random order"></button></div></div>
+      <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Fill the screen, cropping the edges">Fill screen</button></div></div>
+      <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
+    </section>
+    <section>
+      <h3>Weather panel</h3>
+      <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
+      <div class="fld"><label>Corner</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather in the bottom left corner">Bottom left</button><button data-v="right" data-hint="Weather in the bottom right corner">Bottom right</button></div></div>
+      <div class="fld"><label>Size (weather and clock)</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
+      <div class="fld"><label>Show wind vane</label><div><button class="sw" id="oWind" data-hint="Show the live wind vane beside the temperature"></button></div></div>
+      <div class="fld"><label>Show 5-day forecast</label><div><button class="sw" id="oDays" data-hint="Add the 5-day forecast to the weather panel"></button></div></div>
+    </section>
+    <section>
+      <h3>Clock</h3>
+      <div class="fld"><label>Show clock</label><div><button class="sw" id="oClock" data-hint="Show the time and date over the photos"></button></div></div>
+      <div class="fld"><label>Corner</label><div class="seg" id="oCkCorner"><button data-v="left" data-hint="Clock in the top left corner">Top left</button><button data-v="right" data-hint="Clock in the top right corner">Top right</button></div></div>
+    </section>
+    <section>
+      <h3>Setup</h3>
+      <p>Tempest token and Dropbox sign-in, photo folder, and copying them to another device.</p>
+      <div class="row"><button class="btn pri" id="setupOpen" data-hint="Open Setup for the Tempest token and Dropbox">Open Setup</button></div>
+      <div class="stat" id="setupSum"></div>
+    </section>
+    <section>
+      <h3>Connection tests</h3>
+      <p>Green = pass, red = fail. Run these after entering your token and connecting Dropbox.</p>
+      <div class="row"><button class="btn pri" id="tRun" data-hint="Test every connection and show pass/fail">Run tests</button><button class="btn" id="demoBtn" data-hint="Preview the slideshow with sample photos and made-up weather">Preview demo</button></div>
+      <div class="tests" id="tests"></div>
+      <div class="ver" id="verSet"></div>
+    </section>
+  </div>
+</div></div>
+
+<!-- Setup (floating pop-up over Settings) -->
+<div class="veil" id="setup"><div class="pop">
+  <header><h2>Setup</h2><button class="btn pri" id="setupDone" data-hint="Close Setup and return to Settings">Done</button></header>
+  <div class="body">
+    <section>
       <h3>Tempest weather station</h3>
       <p>Paste your Tempest personal access token. It is stored on this device only.</p>
       <div class="row"><input type="password" id="tokIn" placeholder="Tempest token" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:220px">
@@ -239,33 +279,6 @@ html.android .pop{background:rgba(20,25,35,.97)}
       </div>
       <div class="stat" id="dbxStat"></div>
     </section>
-    <section>
-      <h3>Slideshow</h3>
-      <div class="fld"><label for="oInt">Seconds per photo</label><select id="oInt"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option>120</option><option>300</option></select></div>
-      <div class="fld"><label>Shuffle</label><div><button class="sw" id="oShuf" data-hint="Show photos in random order"></button></div></div>
-      <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Fill the screen, cropping the edges">Fill screen</button></div></div>
-      <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
-    </section>
-    <section>
-      <h3>Weather panel</h3>
-      <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
-      <div class="fld"><label>Corner</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather in the bottom left corner">Bottom left</button><button data-v="right" data-hint="Weather in the bottom right corner">Bottom right</button></div></div>
-      <div class="fld"><label>Size (weather and clock)</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
-      <div class="fld"><label>Show wind vane</label><div><button class="sw" id="oWind" data-hint="Show the live wind vane beside the temperature"></button></div></div>
-      <div class="fld"><label>Show 5-day forecast</label><div><button class="sw" id="oDays" data-hint="Add the 5-day forecast to the weather panel"></button></div></div>
-    </section>
-    <section>
-      <h3>Clock</h3>
-      <div class="fld"><label>Show clock</label><div><button class="sw" id="oClock" data-hint="Show the time and date over the photos"></button></div></div>
-      <div class="fld"><label>Corner</label><div class="seg" id="oCkCorner"><button data-v="left" data-hint="Clock in the top left corner">Top left</button><button data-v="right" data-hint="Clock in the top right corner">Top right</button></div></div>
-    </section>
-    <section>
-      <h3>Connection tests</h3>
-      <p>Green = pass, red = fail. Run these after entering your token and connecting Dropbox.</p>
-      <div class="row"><button class="btn pri" id="tRun" data-hint="Test every connection and show pass/fail">Run tests</button><button class="btn" id="demoBtn" data-hint="Preview the slideshow with sample photos and made-up weather">Preview demo</button></div>
-      <div class="tests" id="tests"></div>
-      <div class="ver" id="verSet"></div>
-    </section>
   </div>
 </div></div>
 
@@ -287,7 +300,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.7';
+const VERSION='1.8';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -314,7 +327,7 @@ const DBX={access:null,exp:0,
   async token(force){
     if(!force&&this.access&&Date.now()<this.exp-60000)return this.access;
     const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:store.get(LS.ref)||'',client_id:store.get(LS.key)||''})});
-    if(!r.ok)throw new Error(r.status===400||r.status===401?'Dropbox sign-in has expired. Connect again in Settings.':'Dropbox sign-in failed ('+r.status+')');
+    if(!r.ok)throw new Error(r.status===400||r.status===401?'Dropbox sign-in has expired. Connect again in Setup.':'Dropbox sign-in failed ('+r.status+')');
     const j=await r.json();this.access=j.access_token;this.exp=Date.now()+(j.expires_in||14400)*1000;return this.access},
   async call(url,opts,retry=true){
     const t=await this.token();const r=await fetch(url,{method:'POST',...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+t}});
@@ -360,9 +373,9 @@ async function listPhotos(gen){
       if(first&&show.photos.length&&S.shuffle){first=false;begin()}
       if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
     if(gen!==show.gen)return;show.photos.sort((a,b)=>a.path<b.path?-1:1);
-    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos in it. Pick a different folder in Settings.',[['Settings',openSettings,true,'Open Settings']]);
+    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
     else if(show.pos<0)begin()}
-  catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Settings',openSettings,false,'Open Settings']])}
+  catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Setup',openSetup,false,'Open Setup']])}
   finally{if(gen===show.gen)show.listing=false}}
 function pick(){
   if(!show.photos.length)return null;
@@ -402,7 +415,7 @@ function startShow(){
   resetShow();document.body.classList.toggle('demo',DEMO);
   if(DEMO){show.photos=Array.from({length:8},(_,i)=>({id:'demo'+i,name:'Sample '+(i+1),demo:true,n:i}));hideMessage();begin();return}
   if(!DBX.connected()){layers.forEach(l=>l.classList.remove('on'));
-    message('Welcome to Photo Frame','Connect Dropbox and add your Tempest token in Settings to start the slideshow.',[['Open Settings',openSettings,true,'Open Settings to connect Dropbox and Tempest'],['Preview demo',()=>{DEMO=true;startAll()},false,'See how it looks with sample photos and made-up weather']]);return}
+    message('Welcome to Photo Frame','Connect Dropbox and add your Tempest token in Setup to start the slideshow.',[['Open Setup',openSetup,true,'Open Setup to connect Dropbox and Tempest'],['Preview demo',()=>{DEMO=true;startAll()},false,'See how it looks with sample photos and made-up weather']]);return}
   message('Loading photos…','',[]);listPhotos(show.gen)}
 setInterval(()=>{if(!DEMO&&DBX.connected()&&show.pos>=0&&!show.listing){ /* pick up newly added photos every 30 min */
   const gen=show.gen;(async()=>{try{const all=[];let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
@@ -509,6 +522,7 @@ function paintSettings(){
   $('tokCopy').disabled=$('tokDel').disabled=$('tokShow').disabled=!tok;if(!tok){$('tokRv').classList.remove('show');$('tokRv').textContent='';$('tokShow').textContent='Show token'}
   if(!$('tokStat').textContent||!tok){$('tokStat').className='stat'+(tok?' ok':'');$('tokStat').textContent=tok?(WX.name?'Connected to '+WX.name:'Token saved on this device.'):'No token saved.'}
   const on=DBX.connected();$('dbxOn').style.display=on?'':'none';$('dbxOff').style.display=on?'none':'';
+  {const ok=v=>v?'✓':'✗',e=$('setupSum');e.className='stat'+(tok&&on?' ok':' bad');e.textContent='Tempest '+ok(tok)+(tok&&WX.name?' ('+WX.name+')':'')+' · Dropbox '+ok(on)+(on?' · folder '+(S.folder||'/'):'')}
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
@@ -516,7 +530,10 @@ function paintSettings(){
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
 function openSettings(){hideReveals();paintSettings();$('settings').classList.add('show');hideBar()}
-$('sDone').onclick=()=>{hideReveals();$('settings').classList.remove('show')};
+function openSetup(){openSettings();$('setup').classList.add('show')}
+$('setupOpen').onclick=()=>{hideReveals();paintSettings();$('setup').classList.add('show')};
+$('setupDone').onclick=()=>{hideReveals();paintSettings();$('setup').classList.remove('show')};
+$('sDone').onclick=()=>{hideReveals();$('setup').classList.remove('show');$('settings').classList.remove('show')};
 /* Show / hide saved values (hidden again whenever Settings closes) */
 const setupCode=()=>'PF1.'+btoa(JSON.stringify({k:store.get(LS.key),r:store.get(LS.ref)}));
 const RV={tokShow:['tokRv','token',()=>store.get(LS.tok),'Tempest token'],codeShow:['codeRv','setup code',()=>store.get(LS.ref)?setupCode():'','Setup code — paste or type into “Setup code from another device”'],keyShow:['keyRv','app key',()=>store.get(LS.key),'Dropbox app key']};
