@@ -176,9 +176,11 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .hc b{font-size:1.5em;font-weight:700;opacity:.9;white-space:nowrap}
 #wx .hc .hi{width:5em;height:5em;margin:0;grid-column:1}#wx .hc .hi svg{width:100%;height:100%;display:block}
 #wx .hc .ht{font-size:2.6em;font-weight:700;font-variant-numeric:tabular-nums}
-#wx .wc.now{width:10.6em;flex:none;box-sizing:border-box;padding:0 .8em}
-#wx .now .v{font-size:1.5em;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-#wx .now .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
+/* v2.5 rain-now readout sits under the condition icon (no heading); icon nudged up */
+#wx .wx-icol{display:flex;flex-direction:column;align-items:center;align-self:center;margin-top:-.9em;line-height:1.1;text-align:center}
+#wx .wx-rain{display:flex;flex-direction:column;align-items:center;margin-top:-.35em;max-width:7.5em}
+#wx .wx-rain .v{font-size:1.45em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#wx .wx-rain .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
 #wx .wx-vane,#wx.wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
 #wx #dial{width:8.4em;height:8.4em;margin:0}#wx .vt{min-width:6em}
 #wx .vs{font-size:2.2em;margin:0}#wx .vd{font-size:1.2em}
@@ -212,9 +214,8 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
+  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-icol"><div class="wx-ico" id="wxIco"></div><div class="wx-rain"><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
   <div class="blk bM">
-  <div class="wc now"><b>Rain now</b><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
   <div class="wc hrs" id="wxHrs"></div>
   <div class="strip" id="wxDays"></div></div>
   <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
@@ -325,7 +326,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.4';
+const VERSION='2.5';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -504,7 +505,7 @@ function paintForecast(f){
     wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
   if(cc.feels_like!=null&&(!WX.obs||WX.obs.feels_like==null))$('wxFeels').textContent='('+deg(cc.feels_like)+')';
   const hr=(f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000;
-  $('wxHrs').innerHTML=[3,6,9].map(n=>{const h=hr.find(x=>x.time>=now+n*3600-1800);if(!h)return'';const d=new Date(h.time*1000),H=d.getHours();
+  $('wxHrs').innerHTML=[2,4,6,8].map(n=>{const h=hr.find(x=>x.time>=now+n*3600-1800);if(!h)return'';const d=new Date(h.time*1000),H=d.getHours();
     return`<div class="hc"><b>${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(h.icon)}</div><div class="ht st">${deg(h.air_temperature)}</div></div>`}).join('');
   const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $('wxDays').innerHTML=daily.slice(1,6).map(d=>`<div class="cell"><div class="t">${DN[new Date(d.day_start_local*1000).getDay()]}</div><div class="i">${wxIcon(d.icon)}</div><div class="v st">${deg(d.air_temp_high)} <span class="lo">${deg(d.air_temp_low)}</span></div><div class="p">${Math.round(d.precip_probability||0)}%</div></div>`).join('')}
