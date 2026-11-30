@@ -49,9 +49,9 @@ body.demo #demoTag{display:block}
 #clock.right{left:auto;right:calc(var(--sar) + 18px);text-align:right}
 #wx.s,#clock.s{font-size:13px}#wx.l,#clock.l{font-size:20px}
 #wx.off,#clock.off,#bar.show~#clock{opacity:0;pointer-events:none}
-#ckTime{font-size:6em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ckTime{font-size:4.6em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #ckTime small{font-size:.32em;font-weight:700;letter-spacing:.02em;margin-left:.25em}
-#ckDate{font-size:1.45em;font-weight:600;margin-top:.25em;white-space:nowrap}
+#ckDate{font-size:1.2em;font-weight:600;margin-top:.25em;white-space:nowrap}
 .st{color:var(--yellow)}
 .wx-top{display:flex;align-items:center;gap:.9em}
 .wx-ico{width:5em;height:5em;flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
@@ -178,11 +178,18 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .wc.now{width:10.6em;flex:none;box-sizing:border-box;padding:0 .8em}
 #wx .now .v{font-size:1.5em;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #wx .now .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
-#wx .wc.rt{padding:0 .8em}#wx .wc.rt .v{font-size:1.7em}
 #wx .wx-vane,#wx.wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
 #wx #dial{width:8.4em;height:8.4em;margin:0}#wx .vt{min-width:6em}
 #wx .vs{font-size:2.2em;margin:0}#wx .vd{font-size:1.2em}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.1em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
+/* v2.1 falling rain drops behind the current temperature while it is raining */
+#wx .bL{position:relative;overflow:hidden}
+#wx .bL .wx-top{position:relative;z-index:1}
+.rainfx{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity 1.2s}
+.rainfx.on{opacity:1}
+.rainfx i{position:absolute;top:-30%;width:.17em;height:1.9em;border-radius:99px;background:linear-gradient(rgba(140,205,255,0),rgba(185,225,255,1));box-shadow:0 0 .25em rgba(120,190,255,.5);animation:drop linear infinite}
+@keyframes drop{from{transform:translateY(0) rotate(8deg)}to{transform:translateY(16em) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.rainfx i{animation-duration:6s!important}}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
@@ -204,12 +211,11 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="blk bL"><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span></div></div></div>
+  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span></div></div></div>
   <div class="blk bM">
   <div class="wc hi-c"><b>High</b><span class="v st" id="wxHi">--°</span></div>
   <div class="wc hrs" id="wxHrs"></div>
   <div class="wc now"><b>Rain now</b><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
-  <div class="wc rt"><b>Rain today</b><span class="v st" id="wxRain">--</span></div>
   <div class="strip" id="wxDays"></div></div>
   <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
@@ -320,7 +326,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.0';
+const VERSION='2.1';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -477,10 +483,17 @@ function setWind(kmh,dir,gust){
   if(kmh!=null)$('wxWind').textContent=kmh<10?kmh.toFixed(1):Math.round(kmh);
   if(gust!=null)$('wxGust').textContent=Math.round(gust);
   if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
+/* rain drops behind the temp: on while the station measures rain, held 10 min so light rain doesn't flicker */
+function setRainFx(rate){const el=$('wxRainFx');if(rate>0){setRainFx.last=Date.now();setRainFx.rate=rate}
+  else if(Date.now()-(setRainFx.last||0)<600000)rate=setRainFx.rate||0;
+  const n=rate>0?(rate<1?16:rate<4?30:rate<16?48:64):0;if(n===setRainFx.n)return;setRainFx.n=n;
+  if(!n){el.classList.remove('on');setTimeout(()=>{if(!setRainFx.n)el.innerHTML=''},1300);return}
+  const sp=rate<1?1.3:rate<4?1:rate<16?.8:.65;let h='';
+  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*104-2).toFixed(1)}%;animation-duration:${(sp*(.8+Math.random()*.4)).toFixed(2)}s;animation-delay:-${(Math.random()*2).toFixed(2)}s;opacity:${(.45+Math.random()*.5).toFixed(2)}"></i>`;
+  el.innerHTML=h;el.classList.add('on')}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
-  const r=o.precip_accum_local_day;$('wxRain').textContent=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+' mm';
-  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';
+  const rw=rainWord((o.precip||0)*60);setRainFx((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';
   if(o.feels_like!=null)$('wxFeels').textContent='('+deg(o.feels_like)+')';
   if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
@@ -513,7 +526,7 @@ setInterval(liveTag,5000);
 /* wind watchdog: Tempest sends wind every 3 s; if nothing arrives for 15 s the link has stalled, so reconnect */
 setInterval(()=>{if(DEMO||!WX.device||!WX.ws||document.visibilityState!=='visible')return;
   const last=Math.max(WX.lastRapid||0,WX.wsAt||0);if(Date.now()-last>15000){WX.wsAt=Date.now();openSocket(WX.gen)}},5000);
-function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0}
+function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0;setRainFx.last=0;setRainFx(0)}
 async function startWeather(){
   stopWeather();const gen=WX.gen;paintWxVisible();
   if(DEMO){demoWeather(gen);return}
