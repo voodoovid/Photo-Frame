@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo Frame</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Photo Frame">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--yellow:#f4b942;--glass:rgba(12,16,24,.58);--line:rgba(255,255,255,.16);--blue:#7cc4ff;--green:#3ecf73;--red:#ff5a52;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,BinaryMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input,select{font:inherit;color:inherit}
+#stage{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 0%,#1d2a44 0%,#0b101b 60%,#05070c 100%)}
+.layer{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;overflow:hidden}
+.layer.on{opacity:1}
+.layer .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(34px) brightness(.5) saturate(1.15)}
+.layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+body.fill .layer img{object-fit:cover}
+body.fill .layer .bg{display:none}
+
+/* ---------- top bar (appears on tap, sits below the status bar) ---------- */
+#bar{position:fixed;left:0;right:0;top:0;padding:calc(var(--sat) + 12px) calc(var(--sar) + 16px) 26px calc(var(--sal) + 16px);display:flex;align-items:center;gap:10px;
+  background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,0));opacity:0;pointer-events:none;transition:opacity .35s;z-index:20}
+#bar.show{opacity:1;pointer-events:auto}
+#bar h1{font-size:19px;font-weight:700;margin:0 auto 0 4px;letter-spacing:.2px;text-shadow:0 1px 4px #000}
+#bar h1 small{font-weight:500;font-size:13px;opacity:.85;margin-left:6px}
+.ib{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;place-items:center;cursor:pointer;padding:0}
+.ib svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib:active{transform:scale(.94)}
+#demoTag{display:none;font-size:12px;font-weight:700;color:#111;background:var(--yellow);padding:4px 9px;border-radius:99px}
+body.demo #demoTag{display:block}
+
+/* ---------- weather panel ---------- */
+#wx{position:fixed;bottom:calc(var(--sab) + 18px);left:calc(var(--sal) + 18px);width:25.5em;font-size:16px;padding:1em 1.05em .7em;border-radius:1.4em;background:var(--glass);border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);box-shadow:0 10px 40px rgba(0,0,0,.45);z-index:10;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:opacity .5s}
+#wx.right{left:auto;right:calc(var(--sar) + 18px)}
+#wx.s{font-size:13px}#wx.l{font-size:19px}
+#wx.off{opacity:0;pointer-events:none}
+.st{color:var(--yellow)}
+.wx-top{display:flex;align-items:center;gap:.7em}
+.wx-ico{width:3.6em;height:3.6em;flex:none}
+.wx-ico svg,.cell svg{width:100%;height:100%;display:block}
+.wx-temp{font-size:3.7em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.wx-cond{margin-left:auto;text-align:right;line-height:1.35}
+.wx-cond .c{font-size:1.12em;font-weight:700}
+.sub{font-size:.84em;font-weight:500}
+.wx-mid{display:grid;grid-template-columns:1fr 1.45fr;gap:.6em;margin-top:.8em}
+.box{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:.6em .75em}
+.lab{font-size:.72em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:.6em}
+.big{font-size:1.65em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.big small{font-size:.5em;font-weight:600;margin-left:.15em}
+.live{font-size:.9em;letter-spacing:.04em;padding:.1em .6em;border-radius:99px;background:#555;color:#fff;text-shadow:none}
+.live.on{background:var(--green);color:#04230f}
+.windrow{display:flex;align-items:center;gap:.7em;margin-top:.2em}
+#dial{width:4.5em;height:4.5em;flex:none}
+#dialPtr{transition:transform 1.2s cubic-bezier(.3,.9,.3,1);transform-origin:50px 50px}
+.strip{display:grid;gap:.25em;margin-top:.7em;padding-top:.65em;border-top:1px solid var(--line)}
+#wxHours{grid-template-columns:repeat(6,1fr)}#wxDays{grid-template-columns:repeat(5,1fr)}
+.cell{text-align:center;font-size:.86em;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.cell .t{font-size:.9em;font-weight:700}
+.cell .i{width:1.9em;height:1.9em;margin:.1em auto}
+.cell .v{font-size:1.14em;font-weight:700}
+.cell .p{color:var(--blue)}
+.cell .w{font-size:.86em}
+.cell .lo{opacity:.92;font-weight:500}
+.wx-foot{font-size:.7em;font-weight:500;margin-top:.7em;display:flex;justify-content:space-between;gap:1em}
+
+/* ---------- centre message ---------- */
+#msg{position:fixed;inset:0;display:none;place-items:center;z-index:5;padding:24px;text-align:center}
+#msg.show{display:grid}
+#msg .card{max-width:520px;background:var(--glass);border:1px solid var(--line);border-radius:24px;padding:30px 30px 26px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+#msg h2{margin:0 0 8px;font-size:26px}#msg p{margin:0 0 20px;font-size:16px;line-height:1.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#msg .row{justify-content:center}
+
+/* ---------- floating pop-ups ---------- */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:40;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 14px)}
+.veil.show{display:grid}
+.pop{width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;background:rgba(20,25,35,.94);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 80px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);overflow:hidden}
+.pop header{display:flex;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);gap:10px}
+.pop header h2{margin:0 auto 0 4px;font-size:21px}
+.pop .body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 20px 18px}
+.pop section{padding:16px 0;border-bottom:1px solid var(--line)}
+.pop section:last-child{border-bottom:0}
+.pop h3{margin:0 0 4px;font-size:16px;color:var(--yellow);letter-spacing:.02em}
+.pop p{margin:4px 0 10px;font-size:14px;line-height:1.5}
+.pop ol{margin:4px 0 10px;padding-left:20px;font-size:14px;line-height:1.6}
+.pop code{background:rgba(255,255,255,.12);padding:1px 6px;border-radius:6px;font-size:13px}
+.pop a{color:var(--blue)}
+.fld{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:10px 0;font-size:15px}
+.fld label{font-weight:600}
+input[type=text],input[type=password],input[type=number],select{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.09);padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text;outline:none}
+input:focus,select:focus{border-color:var(--yellow)}
+select option{color:#000}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.12);font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#fff!important;white-space:nowrap}
+.btn.pri{background:var(--yellow);border-color:var(--yellow);color:#16120a!important}
+.btn.dan{border-color:rgba(255,90,82,.7);color:#ffb3ae!important}
+.btn:active{transform:scale(.97)}
+.btn[disabled],.btn.dis{opacity:.4;pointer-events:none}
+.stat{font-size:14px;font-weight:600;margin:8px 0 2px;min-height:20px}
+.ok{color:var(--green)}.bad{color:var(--red)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:44px}
+.seg button{border:0;background:transparent;padding:0 16px;font-size:15px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--yellow);color:#16120a}
+.sw{position:relative;width:54px;height:32px;border-radius:99px;border:0;background:#56606e;cursor:pointer;transition:background .2s;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:var(--green)}.sw.on::after{transform:translateX(22px)}
+.tests{display:grid;gap:6px;margin-top:10px}
+.test{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:600;background:rgba(255,255,255,.07);border-left:6px solid #777}
+.test.pass{border-left-color:var(--green);background:rgba(62,207,115,.16)}
+.test.fail{border-left-color:var(--red);background:rgba(255,90,82,.18)}
+.test b{flex:none;width:44px}.test span{font-weight:500}
+#fbList{display:grid;gap:6px;margin:10px 0;max-height:46vh;overflow-y:auto}
+#fbList button{height:44px;text-align:left;justify-content:flex-start}
+#confirm .pop{width:min(420px,100%)}#confirm .body{padding:20px}
+.ver{font-size:13px;text-align:center;padding-top:14px}
+#tip{position:fixed;z-index:99;background:rgba(15,18,26,.96);border:1px solid var(--line);color:#fff;font-size:13px;font-weight:500;padding:6px 10px;border-radius:9px;pointer-events:none;opacity:0;transition:opacity .15s;max-width:260px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#tip.show{opacity:1}
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 76px);transform:translateX(-50%);z-index:60;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:12px 20px;border-radius:14px;font-size:16px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.show{opacity:1}
+@media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx{font-size:13px;width:calc(100vw - 24px);left:12px}}
+</style>
+</head>
+<body>
+<div id="stage"><div class="layer" id="L0"><div class="bg"></div><img alt=""></div><div class="layer" id="L1"><div class="bg"></div><img alt=""></div></div>
+
+<div id="msg"><div class="card"><h2 id="msgT">Photo Frame</h2><p id="msgP"></p><div class="row" id="msgB"></div></div></div>
+
+<div id="bar">
+  <h1>Photo Frame<small id="verTop"></small></h1>
+  <span id="demoTag">DEMO</span>
+  <button class="ib" id="bPrev" data-hint="Previous photo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="ib" id="bPlay" data-hint="Pause or resume the slideshow"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button class="ib" id="bNext" data-hint="Next photo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button class="ib" id="bWx" data-hint="Show or hide the weather"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18z"/></svg></button>
+  <button class="ib" id="bSet" data-hint="Settings: Tempest token, Dropbox sign-in, slideshow options"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+
+<div id="wx" class="off">
+  <div class="wx-top">
+    <div class="wx-ico" id="wxIco"></div>
+    <div class="wx-temp st" id="wxTemp">--°</div>
+    <div class="wx-cond"><div class="c" id="wxCond">&nbsp;</div><div class="sub">Feels like <span class="st" id="wxFeels">--°</span></div><div class="sub">High <span id="wxHi">--°</span> · Low <span id="wxLo">--°</span></div></div>
+  </div>
+  <div class="wx-mid">
+    <div class="box"><div class="lab">Rain today</div><div class="big st" id="wxRain">--<small>mm</small></div><div class="sub st" id="wxRate">&nbsp;</div><div class="sub st" id="wxRate2">&nbsp;</div></div>
+    <div class="box"><div class="lab">Wind <span class="live" id="wxLive">Waiting</span></div>
+      <div class="windrow">
+        <svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
+          <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
+          <text x="50" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">N</text>
+          <g id="dialPtr"><path d="M50 34 L62 8 L50 14 L38 8 Z" fill="#f4b942" stroke="#111" stroke-width="1.2"/><path d="M50 32V50" stroke="#f4b942" stroke-width="4" stroke-linecap="round"/></g>
+          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg>
+        <div><div class="big st"><span id="wxWind">--</span><small>km/h</small></div><div class="sub">From <span class="st" id="wxDir">--</span></div><div class="sub">Gust <span class="st" id="wxGust">--</span> km/h</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="strip" id="wxHours"></div>
+  <div class="strip" id="wxDays"></div>
+  <div class="wx-foot"><span id="wxStn" class="st"></span><span id="wxUpd"></span></div>
+</div>
+
+<!-- Settings (floating pop-up) -->
+<div class="veil" id="settings"><div class="pop">
+  <header><h2>Settings</h2><button class="btn pri" id="sDone" data-hint="Close Settings and return to the slideshow">Done</button></header>
+  <div class="body">
+    <section>
+      <h3>Tempest weather station</h3>
+      <p>Paste your Tempest personal access token. It is stored on this device only.</p>
+      <div class="row"><input type="password" id="tokIn" placeholder="Tempest token" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:220px">
+        <button class="btn pri" id="tokSave" data-hint="Save the token on this device and connect to your station">Save</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="tokCopy" data-hint="Copy the saved token to the clipboard">Copy token</button>
+        <button class="btn dan" id="tokDel" data-hint="Remove the token from this device (asks first)">Remove token</button></div>
+      <div class="stat" id="tokStat"></div>
+    </section>
+    <section>
+      <h3>Dropbox photos</h3>
+      <div id="dbxOff">
+        <p>One-time setup. Sign-in happens on Dropbox's own page; this app never sees your password.</p>
+        <ol><li>At <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> choose <b>Create app</b> → Scoped access → Full Dropbox → any name.</li>
+          <li>On its <b>Permissions</b> tab tick <code>files.metadata.read</code> and <code>files.content.read</code>, then Submit.</li>
+          <li>Copy the <b>App key</b> from the Settings tab and paste it below.</li></ol>
+        <div class="fld"><label for="keyIn">App key</label><input type="text" id="keyIn" placeholder="Dropbox app key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="row"><a class="btn pri dis" id="dbxGo" target="_blank" rel="noopener" data-hint="Opens Dropbox so you can approve access and get a code">1. Sign in to Dropbox</a></div>
+        <div class="fld"><label for="codeIn">Code from Dropbox</label><input type="text" id="codeIn" placeholder="Paste the code Dropbox shows you" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="row"><button class="btn pri" id="dbxFin" data-hint="Finish connecting using the code from Dropbox">2. Connect</button></div>
+      </div>
+      <div id="dbxOn" style="display:none">
+        <div class="fld"><label>Photo folder</label><div class="row"><input type="text" id="folderIn" placeholder="/ (whole Dropbox)" autocapitalize="off" spellcheck="false" style="flex:1;min-width:160px"><button class="btn" id="fbOpen" data-hint="Browse your Dropbox folders and pick one">Browse</button><button class="btn pri" id="folderSave" data-hint="Use this folder for the slideshow">Use</button></div></div>
+        <div class="fld"><label>Include subfolders</label><div><button class="sw" id="oRec" data-hint="Also show photos inside subfolders"></button></div></div>
+        <div class="row"><button class="btn dan" id="dbxOut" data-hint="Disconnect Dropbox from this device (asks first)">Disconnect Dropbox</button></div>
+      </div>
+      <div class="stat" id="dbxStat"></div>
+    </section>
+    <section>
+      <h3>Slideshow</h3>
+      <div class="fld"><label for="oInt">Seconds per photo</label><select id="oInt"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option>120</option><option>300</option></select></div>
+      <div class="fld"><label>Shuffle</label><div><button class="sw" id="oShuf" data-hint="Show photos in random order"></button></div></div>
+      <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Fill the screen, cropping the edges">Fill screen</button></div></div>
+      <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
+    </section>
+    <section>
+      <h3>Weather panel</h3>
+      <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
+      <div class="fld"><label>Corner</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather in the bottom left corner">Bottom left</button><button data-v="right" data-hint="Weather in the bottom right corner">Bottom right</button></div></div>
+      <div class="fld"><label>Size</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
+    </section>
+    <section>
+      <h3>Connection tests</h3>
+      <p>Green = pass, red = fail. Run these after entering your token and connecting Dropbox.</p>
+      <div class="row"><button class="btn pri" id="tRun" data-hint="Test every connection and show pass/fail">Run tests</button><button class="btn" id="demoBtn" data-hint="Preview the slideshow with sample photos and made-up weather">Preview demo</button></div>
+      <div class="tests" id="tests"></div>
+      <div class="ver" id="verSet"></div>
+    </section>
+  </div>
+</div></div>
+
+<!-- Folder browser (floating pop-up) -->
+<div class="veil" id="fb"><div class="pop" style="width:min(520px,100%)">
+  <header><h2>Choose folder</h2><button class="btn" id="fbClose" data-hint="Close without changing the folder">Cancel</button></header>
+  <div class="body"><p id="fbPath" class="st" style="font-weight:700;font-size:15px;margin-top:14px"></p><div id="fbList"></div>
+    <div class="row"><button class="btn" id="fbUp" data-hint="Go up one folder">Up</button><button class="btn pri" id="fbUse" data-hint="Use the folder shown above">Use this folder</button></div></div>
+</div></div>
+
+<!-- Confirm (floating pop-up) -->
+<div class="veil" id="confirm" style="z-index:50"><div class="pop"><div class="body"><h3 id="cT" style="font-size:18px"></h3><p id="cP"></p>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="cNo" data-hint="Keep things as they are">Cancel</button><button class="btn dan" id="cYes" data-hint="Yes, go ahead"></button></div></div></div></div>
+
+<div id="toast"></div><div id="tip"></div>
+
+<script>
+'use strict';
+/* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
+   app key / sign-in are typed into Settings and kept in this device's own storage only. */
+const VERSION='1.0';
+const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',corner:'left',size:'m',showWx:true},JSON.parse(store.get(LS.set)||'{}'));
+const saveS=()=>store.set(LS.set,JSON.stringify(S));
+let DEMO=new URLSearchParams(location.search).has('demo');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ================= small UI helpers ================= */
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+function confirmBox(title,text,yes){return new Promise(res=>{$('cT').textContent=title;$('cP').textContent=text;$('cYes').textContent=yes;$('confirm').classList.add('show');
+  const done=v=>{$('confirm').classList.remove('show');$('cYes').onclick=$('cNo').onclick=null;res(v)};$('cYes').onclick=()=>done(true);$('cNo').onclick=()=>done(false)})}
+function message(title,text,buttons){$('msgT').textContent=title;$('msgP').textContent=text;const b=$('msgB');b.innerHTML='';
+  (buttons||[]).forEach(([label,fn,pri,hint])=>{const x=document.createElement('button');x.className='btn'+(pri?' pri':'');x.textContent=label;x.dataset.hint=hint;x.onclick=fn;b.appendChild(x)});$('msg').classList.add('show')}
+const hideMessage=()=>$('msg').classList.remove('show');
+/* hover hints on every button */
+(function(){const tip=$('tip');document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-hint]');if(!el)return;tip.textContent=el.dataset.hint;tip.classList.add('show');
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let x=Math.min(innerWidth-w-8,Math.max(8,r.left+r.width/2-w/2)),y=r.bottom+8;if(y+h>innerHeight-8)y=r.top-h-8;tip.style.left=x+'px';tip.style.top=y+'px'});
+  document.addEventListener('mouseout',e=>{if(e.target.closest('[data-hint]'))tip.classList.remove('show')});document.addEventListener('pointerdown',()=>tip.classList.remove('show'))})();
+
+/* ================= Dropbox ================= */
+const DBX={access:null,exp:0,
+  connected:()=>!!(store.get(LS.key)&&store.get(LS.ref)),
+  async token(force){
+    if(!force&&this.access&&Date.now()<this.exp-60000)return this.access;
+    const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:store.get(LS.ref)||'',client_id:store.get(LS.key)||''})});
+    if(!r.ok)throw new Error(r.status===400||r.status===401?'Dropbox sign-in has expired. Connect again in Settings.':'Dropbox sign-in failed ('+r.status+')');
+    const j=await r.json();this.access=j.access_token;this.exp=Date.now()+(j.expires_in||14400)*1000;return this.access},
+  async call(url,opts,retry=true){
+    const t=await this.token();const r=await fetch(url,{method:'POST',...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+t}});
+    if(r.status===401&&retry){await this.token(true);return this.call(url,opts,false)}
+    if(r.status===429&&retry){await sleep((+r.headers.get('Retry-After')||2)*1000);return this.call(url,opts,false)}
+    return r},
+  async rpc(path,body){const r=await this.call('https://api.dropboxapi.com/2/'+path,{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){let t='';try{t=await r.text()}catch(e){}throw new Error(dbxErr(r.status,t))}return r.json()},
+  async content(path,arg){const r=await this.call('https://content.dropboxapi.com/2/'+path,{headers:{'Dropbox-API-Arg':JSON.stringify(arg)}});
+    if(!r.ok)throw new Error('Dropbox '+r.status);return r.blob()}
+};
+function dbxErr(status,text){if(/not_found/.test(text))return'Folder not found in Dropbox';if(/missing_scope|not permitted/.test(text))return'Dropbox app is missing a permission (files.metadata.read / files.content.read)';return'Dropbox error '+status}
+const normPath=p=>{p=(p||'').trim().replace(/\/+$/,'');if(p&&p[0]!=='/')p='/'+p;return p};
+const IMG_RE=/\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i;
+/* PKCE sign-in with no redirect: Dropbox shows a code, the user pastes it here. */
+const b64url=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function prepAuthLink(){
+  const key=$('keyIn').value.trim(),a=$('dbxGo');
+  if(!key||!(window.crypto&&crypto.subtle)){a.classList.add('dis');a.removeAttribute('href');return}
+  let ver=store.get(LS.ver);if(!ver){ver=b64url(crypto.getRandomValues(new Uint8Array(48)));store.set(LS.ver,ver)}
+  const ch=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  a.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:key,response_type:'code',code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline'});
+  a.classList.remove('dis')}
+async function finishAuth(){
+  const key=$('keyIn').value.trim(),code=$('codeIn').value.trim(),ver=store.get(LS.ver),st=$('dbxStat');
+  if(!key||!code||!ver){st.className='stat bad';st.textContent='Enter the app key, sign in, then paste the code.';return}
+  st.className='stat';st.textContent='Connecting…';
+  try{const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',code,code_verifier:ver,client_id:key})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.refresh_token)throw new Error(j.error_description||'Dropbox did not accept that code. Tap Sign in again for a fresh one.');
+    store.set(LS.key,key);store.set(LS.ref,j.refresh_token);store.del(LS.ver);DBX.access=j.access_token;DBX.exp=Date.now()+(j.expires_in||14400)*1000;
+    $('codeIn').value='';paintSettings();st.className='stat ok';st.textContent='Dropbox connected.';startShow()}
+  catch(e){st.className='stat bad';st.textContent=e.message}}
+
+/* ================= Slideshow ================= */
+const show={photos:[],bag:[],hist:[],pos:-1,seq:0,timer:null,paused:false,cur:0,gen:0,cache:new Map(),fails:0,listing:false};
+const layers=[$('L0'),$('L1')];
+async function listPhotos(gen){
+  show.listing=true;let first=true;
+  try{let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
+    for(;;){if(gen!==show.gen)return;
+      const add=j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name)).map(e=>({id:e.id,name:e.name,path:e.path_lower,size:e.size}));
+      show.photos.push(...add);if(S.shuffle)add.forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p));
+      if(first&&show.photos.length&&S.shuffle){first=false;begin()}
+      if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
+    if(gen!==show.gen)return;show.photos.sort((a,b)=>a.path<b.path?-1:1);
+    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos in it. Pick a different folder in Settings.',[['Settings',openSettings,true,'Open Settings']]);
+    else if(show.pos<0)begin()}
+  catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Settings',openSettings,false,'Open Settings']])}
+  finally{if(gen===show.gen)show.listing=false}}
+function pick(){
+  if(!show.photos.length)return null;
+  if(S.shuffle){if(!show.bag.length){show.bag=show.photos.slice();for(let i=show.bag.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[show.bag[i],show.bag[k]]=[show.bag[k],show.bag[i]]}
+      const last=show.hist[show.hist.length-1];if(show.bag.length>1&&last&&show.bag[show.bag.length-1].id===last.id)show.bag.unshift(show.bag.pop())}
+    return show.bag.pop()}
+  return show.photos[show.seq++%show.photos.length]}
+function ahead(){while(show.hist.length<show.pos+2){const p=pick();if(!p)break;show.hist.push(p)}const n=show.hist[show.pos+1];if(n)load(n).catch(()=>{})}
+function load(p){ /* returns a promise for an object URL; cached so the next photo is always ready */
+  if(show.cache.has(p.id))return show.cache.get(p.id);
+  const job=(async()=>{let blob;
+    if(p.demo)blob=await demoPhoto(p);
+    else{const web=/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(p.name);
+      if(S.quality==='full'&&web)blob=await DBX.content('files/download',{path:p.id}).catch(()=>null);
+      if(!blob)blob=await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w2048h1536',mode:'fitone_bestfit'}).catch(()=>null);
+      if(!blob)blob=await DBX.content('files/download',{path:p.id})}
+    const url=URL.createObjectURL(blob);const im=new Image();im.src=url;await im.decode();return url})();
+  show.cache.set(p.id,job);job.catch(()=>show.cache.delete(p.id));
+  if(show.cache.size>8){const keep=new Set([show.hist[show.pos],show.hist[show.pos+1],show.hist[show.pos-1]].filter(Boolean).map(x=>x.id));
+    for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}}}
+  return job}
+async function display(dir){
+  const gen=show.gen;clearTimeout(show.timer);
+  if(dir<0){if(show.pos<=0){schedule();return}show.pos--}else{ahead();if(show.pos+1>=show.hist.length){schedule();return}show.pos++}
+  const p=show.hist[show.pos];
+  try{const url=await load(p);if(gen!==show.gen)return;
+    const nxt=layers[1-show.cur];nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")';
+    nxt.classList.add('on');layers[show.cur].classList.remove('on');show.cur=1-show.cur;show.fails=0;hideMessage();ahead()}
+  catch(e){if(gen!==show.gen)return;show.fails++;
+    if(show.fails>=6){message('Photos aren’t loading','Check the internet connection, then try again.',[['Try again',()=>{show.fails=0;hideMessage();display(1)},true,'Try loading photos again']]);return}
+    show.hist.splice(show.pos,1);show.pos--;return display(1)}
+  schedule()}
+function schedule(){clearTimeout(show.timer);if(!show.paused)show.timer=setTimeout(()=>display(1),Math.max(3,+S.interval||20)*1000)}
+function begin(){if(show.pos>=0)return;hideMessage();display(1)}
+function resetShow(){show.gen++;clearTimeout(show.timer);show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0}
+function startShow(){
+  resetShow();document.body.classList.toggle('demo',DEMO);
+  if(DEMO){show.photos=Array.from({length:8},(_,i)=>({id:'demo'+i,name:'Sample '+(i+1),demo:true,n:i}));hideMessage();begin();return}
+  if(!DBX.connected()){layers.forEach(l=>l.classList.remove('on'));
+    message('Welcome to Photo Frame','Connect Dropbox and add your Tempest token in Settings to start the slideshow.',[['Open Settings',openSettings,true,'Open Settings to connect Dropbox and Tempest'],['Preview demo',()=>{DEMO=true;startAll()},false,'See how it looks with sample photos and made-up weather']]);return}
+  message('Loading photos…','',[]);listPhotos(show.gen)}
+setInterval(()=>{if(!DEMO&&DBX.connected()&&show.pos>=0&&!show.listing){ /* pick up newly added photos every 30 min */
+  const gen=show.gen;(async()=>{try{const all=[];let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
+    for(;;){all.push(...j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name)).map(e=>({id:e.id,name:e.name,path:e.path_lower})));if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
+    if(gen!==show.gen||!all.length)return;const old=new Set(show.photos.map(p=>p.id));all.sort((a,b)=>a.path<b.path?-1:1);show.photos=all;
+    const ids=new Set(all.map(p=>p.id));show.bag=show.bag.filter(p=>ids.has(p.id));all.filter(p=>!old.has(p.id)).forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p))}catch(e){}})()}},30*60*1000);
+function demoPhoto(p){return new Promise(res=>{const portrait=p.n%3===2,c=document.createElement('canvas');c.width=portrait?1000:1600;c.height=portrait?1500:1000;const x=c.getContext('2d');
+  const h=(p.n*47+200)%360,g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,`hsl(${h} 65% 55%)`);g.addColorStop(1,`hsl(${(h+70)%360} 70% 22%)`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<7;i++){x.fillStyle=`hsla(${(h+i*25)%360} 80% 70% / .16)`;x.beginPath();x.arc(c.width*((i*37%100)/100),c.height*((i*59%100)/100),160+i*45,0,7);x.fill()}
+  x.fillStyle='rgba(255,255,255,.92)';x.font='700 76px -apple-system,Helvetica,Arial';x.textAlign='center';x.fillText(p.name,c.width/2,c.height/2);x.font='500 34px -apple-system,Helvetica,Arial';x.fillText('Your Dropbox photos appear here',c.width/2,c.height/2+62);
+  c.toBlob(res,'image/jpeg',.9)})}
+
+/* ================= Weather (Tempest) ================= */
+const WX={station:null,device:null,name:'',ws:null,wsTry:0,lastRapid:0,angle:0,timers:[],gen:0,obs:null,fc:null};
+const API='https://swd.weatherflow.com/swd/rest/';
+const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
+const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
+function rainWord(rate){if(!(rate>0))return['Dry now','\u00a0'];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
+function wxIcon(name){
+  const n=(name||'cloudy'),night=/night/.test(n),k=n.replace('possibly-','').replace(/-(day|night)$/,'');
+  const sun='<circle cx="32" cy="32" r="11" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
+  const moon='<path d="M41 44a17 17 0 0 1-15-27 17 17 0 1 0 22 22 17 17 0 0 1-7 5z" fill="#dfe6f5"/>';
+  const cloud=(y,f)=>`<path transform="translate(0 ${y})" d="M19 44h27a10 10 0 0 0 1-20 14 14 0 0 0-27 3 8.6 8.6 0 0 0-1 17z" fill="${f||'#eef2f7'}"/>`;
+  const smallSun='<g transform="translate(12 -4) scale(.62)">'+sun+'</g>',smallMoon='<g transform="translate(18 -6) scale(.62)">'+moon+'</g>';
+  const drops=c=>`<g stroke="${c}" stroke-width="4" stroke-linecap="round"><path d="M24 46l-3 8M33 46l-3 8M42 46l-3 8"/></g>`;
+  let b;
+  if(k==='clear')b=night?moon:sun;
+  else if(k==='partly-cloudy')b=(night?smallMoon:smallSun)+cloud(4);
+  else if(k==='rainy')b=(/possibly/.test(n)?(night?smallMoon:smallSun):'')+cloud(-6,'#cfd8e3')+drops('#7cc4ff');
+  else if(k==='sleet')b=cloud(-6,'#cfd8e3')+drops('#b9e3ff')+'<circle cx="46" cy="52" r="3" fill="#fff"/>';
+  else if(k==='snow')b=cloud(-6,'#dfe6ee')+'<g fill="#fff"><circle cx="23" cy="49" r="3.2"/><circle cx="33" cy="54" r="3.2"/><circle cx="43" cy="49" r="3.2"/></g>';
+  else if(k==='thunderstorm')b=cloud(-6,'#b9c3d1')+'<path d="M34 38l-9 13h7l-3 11 11-15h-7l4-9z" fill="#ffd34d"/>';
+  else if(k==='foggy')b=cloud(-8,'#dfe6ee')+'<g stroke="#eef2f7" stroke-width="4" stroke-linecap="round"><path d="M14 46h36M20 54h28"/></g>';
+  else if(k==='windy')b='<g fill="none" stroke="#eef2f7" stroke-width="4.5" stroke-linecap="round"><path d="M8 26h28a7 7 0 1 0-7-7M8 38h40a7 7 0 1 1-7 7M8 32h18"/></g>';
+  else b=cloud(0);
+  return'<svg viewBox="0 0 64 64">'+b+'</svg>'}
+function setWind(kmh,dir,gust){
+  if(kmh!=null)$('wxWind').textContent=kmh<10?kmh.toFixed(1):Math.round(kmh);
+  if(gust!=null)$('wxGust').textContent=Math.round(gust);
+  if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
+function paintObs(o){ /* o: station observation, metric (wind in m/s) */
+  WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);$('wxFeels').textContent=deg(o.feels_like);
+  const r=o.precip_accum_local_day;$('wxRain').innerHTML=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+'<small>mm</small>';
+  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1];
+  if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
+  else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6);
+  $('wxUpd').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function paintForecast(f){
+  WX.fc=f;const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[],hourly=(f.forecast&&f.forecast.hourly)||[];
+  $('wxIco').innerHTML=wxIcon(cc.icon);$('wxCond').textContent=cc.conditions||'';
+  if(daily[0]){$('wxHi').textContent=deg(daily[0].air_temp_high);$('wxLo').textContent=deg(daily[0].air_temp_low)}
+  if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,feels_like:cc.feels_like,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
+    wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
+  const now=Date.now()/1000,hrs=hourly.filter(h=>h.time>now-600).slice(0,6);
+  const hl=h=>{const x=h.local_hour!=null?h.local_hour:new Date(h.time*1000).getHours();return(x%12||12)+(x<12?' AM':' PM')};
+  $('wxHours').innerHTML=hrs.map(h=>`<div class="cell"><div class="t">${hl(h)}</div><div class="i">${wxIcon(h.icon)}</div><div class="v">${deg(h.air_temperature)}</div><div class="p">${Math.round(h.precip_probability||0)}%</div><div class="p w">${h.precip>0?(+h.precip).toFixed(1)+' mm':'\u00a0'}</div><div class="w">${Math.round(h.wind_avg||0)} ${h.wind_direction_cardinal||card(h.wind_direction)}</div></div>`).join('');
+  const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  $('wxDays').innerHTML=daily.slice(1,6).map(d=>`<div class="cell"><div class="t">${DN[new Date(d.day_start_local*1000).getDay()]}</div><div class="i">${wxIcon(d.icon)}</div><div class="v">${deg(d.air_temp_high)} <span class="lo">${deg(d.air_temp_low)}</span></div><div class="p">${Math.round(d.precip_probability||0)}%</div></div>`).join('')}
+async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===401||r.status===403?'Tempest did not accept that token':'Tempest error '+r.status);return r.json()}
+async function findStation(tok){const j=await getJSON(API+'stations?token='+encodeURIComponent(tok));const s=(j.stations||[])[0];if(!s)throw new Error('No station found on this Tempest account');
+  const d=(s.devices||[]).find(x=>x.device_type==='ST')||(s.devices||[]).find(x=>x.device_type==='SK');return{station:s.station_id,device:d&&d.device_id,name:s.public_name||s.name||'Tempest'}}
+const fcURL=(tok,st)=>API+'better_forecast?station_id='+st+'&units_temp=c&units_wind=kph&units_pressure=mb&units_precip=mm&units_distance=km&token='+encodeURIComponent(tok);
+async function pullObs(gen){try{const j=await getJSON(API+'observations/station/'+WX.station+'?token='+encodeURIComponent(store.get(LS.tok)));if(gen===WX.gen&&j.obs&&j.obs[0])paintObs(j.obs[0])}catch(e){}}
+async function pullFc(gen){try{const j=await getJSON(fcURL(store.get(LS.tok),WX.station));if(gen===WX.gen)paintForecast(j)}catch(e){}}
+function openSocket(gen){
+  if(gen!==WX.gen||!WX.device)return;try{WX.ws&&WX.ws.close()}catch(e){}
+  const ws=WX.ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(store.get(LS.tok)));
+  ws.onopen=()=>{WX.wsTry=0;ws.send(JSON.stringify({type:'listen_rapid_start',device_id:WX.device,id:'pf-wind'}))};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='rapid_wind'&&m.ob){WX.lastRapid=Date.now();setWind(m.ob[1]*3.6,m.ob[2],null);liveTag()}};
+  ws.onclose=()=>{if(gen===WX.gen&&WX.ws===ws)setTimeout(()=>openSocket(gen),Math.min(30000,2000*++WX.wsTry))};ws.onerror=()=>{try{ws.close()}catch(e){}}}
+function liveTag(){const on=Date.now()-WX.lastRapid<15000,e=$('wxLive');e.classList.toggle('on',on);e.textContent=on?'Live':(WX.lastRapid?'Paused':'Waiting')}
+setInterval(liveTag,5000);
+function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0}
+async function startWeather(){
+  stopWeather();const gen=WX.gen;paintWxVisible();
+  if(DEMO){demoWeather(gen);return}
+  const tok=store.get(LS.tok);if(!tok)return;
+  try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);$('wxStn').textContent=s.name;
+    pullObs(gen);pullFc(gen);openSocket(gen);
+    WX.timers.push(setInterval(()=>pullObs(gen),60000),setInterval(()=>pullFc(gen),15*60000));paintWxVisible()}
+  catch(e){if(gen===WX.gen)setTimeout(()=>{if(gen===WX.gen)startWeather()},60000)}}
+function demoWeather(gen){
+  $('wxStn').textContent='Demo station';const t=Math.floor(Date.now()/1000),ic=['rainy','possibly-rainy-day','partly-cloudy-day','cloudy','clear-day','rainy'];
+  paintObs({air_temperature:7.4,feels_like:5.1,precip_accum_local_day:4.2,precip:.03,wind_avg:3,wind_gust:6,wind_direction:200});
+  paintForecast({current_conditions:{icon:'rainy',conditions:'Light Rain'},forecast:{
+    daily:Array.from({length:7},(_,i)=>({day_start_local:t+i*86400,air_temp_high:9-i%3,air_temp_low:3+i%2,precip_probability:[80,60,30,10,70,90,40][i],icon:ic[i%6]})),
+    hourly:Array.from({length:8},(_,i)=>({time:t+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
+  let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
+  WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
+function paintWxVisible(){const w=$('wx');w.className=(S.corner==='right'?'right ':'')+S.size+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off')}
+
+/* ================= Settings ================= */
+const seg=(id,key,after)=>{const el=$(id);el.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===String(S[key]));b.onclick=()=>{S[key]=b.dataset.v;saveS();seg(id,key,after);after&&after()}})};
+const sw=(id,key,after)=>{const el=$(id);el.classList.toggle('on',!!S[key]);el.onclick=()=>{S[key]=!S[key];saveS();el.classList.toggle('on',S[key]);after&&after()}};
+function paintSettings(){
+  const tok=store.get(LS.tok);$('tokIn').value='';$('tokIn').placeholder=tok?'Token saved (••••'+tok.slice(-4)+')':'Tempest token';
+  $('tokCopy').disabled=$('tokDel').disabled=!tok;
+  if(!$('tokStat').textContent||!tok){$('tokStat').className='stat'+(tok?' ok':'');$('tokStat').textContent=tok?(WX.name?'Connected to '+WX.name:'Token saved on this device.'):'No token saved.'}
+  const on=DBX.connected();$('dbxOn').style.display=on?'':'none';$('dbxOff').style.display=on?'none':'';
+  if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
+  $('oInt').value=String(S.interval);
+  sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
+  seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);
+  $('verSet').textContent='Photo Frame (v'+VERSION+') · token and sign-in are stored on this device only'}
+const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
+function openSettings(){paintSettings();$('settings').classList.add('show');hideBar()}
+$('sDone').onclick=()=>$('settings').classList.remove('show');
+$('oInt').onchange=e=>{S.interval=+e.target.value;saveS();schedule()};
+$('tokSave').onclick=async()=>{const v=$('tokIn').value.trim(),st=$('tokStat');if(!v){st.className='stat bad';st.textContent='Paste a token first.';return}
+  st.className='stat';st.textContent='Checking…';try{const s=await findStation(v);store.set(LS.tok,v);if(DEMO){DEMO=false;startShow()}WX.name=s.name;st.className='stat ok';st.textContent='Connected to '+s.name;paintSettings();startWeather()}
+  catch(e){st.className='stat bad';st.textContent=e.message==='Failed to fetch'?'No connection to Tempest.':e.message}};
+$('tokCopy').onclick=async()=>{try{await navigator.clipboard.writeText(store.get(LS.tok)||'');toast('Token copied')}catch(e){toast('Copy was blocked by the browser')}};
+$('tokDel').onclick=async()=>{if(await confirmBox('Remove Tempest token?','The weather panel will stop until you enter a token again.','Remove token')){store.del(LS.tok);WX.name='';stopWeather();$('tokStat').textContent='';paintSettings();paintWxVisible()}};
+$('keyIn').oninput=prepAuthLink;$('dbxFin').onclick=finishAuth;
+$('dbxOut').onclick=async()=>{if(await confirmBox('Disconnect Dropbox?','Photos will stop until you sign in again. Nothing in your Dropbox is changed.','Disconnect')){
+  try{await DBX.rpc('auth/token/revoke',null)}catch(e){}store.del(LS.ref);DBX.access=null;$('dbxStat').textContent='';paintSettings();startShow()}};
+$('folderSave').onclick=()=>{S.folder=normPath($('folderIn').value);saveS();$('folderIn').value=S.folder||'/';$('dbxStat').className='stat ok';$('dbxStat').textContent='Using '+(S.folder||'the whole Dropbox')+'.';startShow()};
+$('demoBtn').onclick=()=>{DEMO=!DEMO;$('settings').classList.remove('show');startAll()};
+/* folder browser */
+let fbPath='';
+async function fbLoad(p){fbPath=p;$('fbPath').textContent=p||'/ (whole Dropbox)';const L=$('fbList');L.innerHTML='<p>Loading…</p>';
+  try{let j=await DBX.rpc('files/list_folder',{path:p,limit:1000}),dirs=[];for(;;){dirs.push(...j.entries.filter(e=>e['.tag']==='folder'));if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
+    if(fbPath!==p)return;L.innerHTML=dirs.length?'':'<p>No folders inside this one.</p>';dirs.sort((a,b)=>a.name.localeCompare(b.name)).forEach(d=>{const b=document.createElement('button');b.className='btn';b.textContent='📁  '+d.name;b.dataset.hint='Open '+d.name;b.onclick=()=>fbLoad(d.path_display);L.appendChild(b)})}
+  catch(e){L.innerHTML='';const x=document.createElement('p');x.className='bad';x.textContent=e.message;L.appendChild(x)}}
+$('fbOpen').onclick=()=>{$('fb').classList.add('show');fbLoad(normPath($('folderIn').value))};
+$('fbClose').onclick=()=>$('fb').classList.remove('show');
+$('fbUp').onclick=()=>fbLoad(fbPath.split('/').slice(0,-1).join('/'));
+$('fbUse').onclick=()=>{$('folderIn').value=fbPath||'/';$('fb').classList.remove('show');$('folderSave').onclick()};
+/* pass / fail connection tests */
+$('tRun').onclick=async()=>{
+  const box=$('tests');box.innerHTML='';const tok=store.get(LS.tok);let st=null,files=null;
+  const steps=[
+    ['Tempest token',async()=>{if(!tok)throw new Error('No token saved');st=await findStation(tok);return'Station: '+st.name}],
+    ['Tempest current readings',async()=>{if(!st)throw new Error('Needs a working token');const j=await getJSON(API+'observations/station/'+st.station+'?token='+encodeURIComponent(tok));const o=j.obs&&j.obs[0];if(!o)throw new Error('Station sent no readings');return o.air_temperature+'°C, rain today '+o.precip_accum_local_day+' mm'}],
+    ['Tempest forecast',async()=>{if(!st)throw new Error('Needs a working token');const j=await getJSON(fcURL(tok,st.station));const h=j.forecast.hourly.length,d=j.forecast.daily.length;if(!h||!d)throw new Error('Forecast was empty');return h+' hours, '+d+' days'}],
+    ['Tempest live wind',()=>new Promise((res,rej)=>{if(!st||!st.device)return rej(new Error('Needs a working token'));const ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(tok));
+      const t=setTimeout(()=>{ws.close();rej(new Error('No wind reading within 15 seconds'))},15000);ws.onopen=()=>ws.send(JSON.stringify({type:'listen_rapid_start',device_id:st.device,id:'pf-test'}));
+      ws.onerror=()=>{clearTimeout(t);rej(new Error('Live feed would not connect'))};ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='rapid_wind'){clearTimeout(t);ws.close();res((m.ob[1]*3.6).toFixed(1)+' km/h from '+card(m.ob[2]))}}})],
+    ['Dropbox sign-in',async()=>{if(!DBX.connected())throw new Error('Not connected yet');await DBX.token(true);return'Signed in'}],
+    ['Dropbox photo folder',async()=>{if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});files=j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name));if(!files.length)throw new Error('No photos found in '+(S.folder||'/'));return files.length+(j.has_more?'+':'')+' photos found'}],
+    ['Dropbox photo download',async()=>{if(!files||!files.length)throw new Error('Needs a folder with photos');const u=await load({id:files[0].id,name:files[0].name});return u?'First photo loaded':''}]];
+  const rows=steps.map(([n])=>{const d=document.createElement('div');d.className='test';d.innerHTML='<b>…</b><span></span>';d.lastChild.textContent=n;box.appendChild(d);return d});
+  for(let i=0;i<steps.length;i++){const d=rows[i];try{const r=await steps[i][1]();d.className='test pass';d.firstChild.textContent='PASS';d.lastChild.textContent=steps[i][0]+' — '+r}
+    catch(e){d.className='test fail';d.firstChild.textContent='FAIL';d.lastChild.textContent=steps[i][0]+' — '+(e.message==='Failed to fetch'?'No connection':e.message)}}};
+
+/* ================= top bar, gestures, keep-awake ================= */
+let barT;const hideBar=()=>$('bar').classList.remove('show');
+function showBar(){$('bar').classList.add('show');clearTimeout(barT);barT=setTimeout(hideBar,6000)}
+const playIcon=()=>$('icoPlay').innerHTML=show.paused?'<path d="M8 5l11 7-11 7z"/>':'<path d="M8 5v14M16 5v14"/>';
+$('bSet').onclick=openSettings;
+$('bPrev').onclick=()=>{showBar();display(-1)};$('bNext').onclick=()=>{showBar();display(1)};
+$('bPlay').onclick=()=>{show.paused=!show.paused;playIcon();toast(show.paused?'Paused':'Playing');showBar();schedule()};
+$('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
+(function(){let sx=0,sy=0,st=0;const stage=$('stage');
+  const down=e=>{sx=e.clientX;sy=e.clientY;st=Date.now()};
+  const up=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-st<900){display(dx<0?1:-1);return}
+    if(Math.abs(dx)<12&&Math.abs(dy)<12){$('bar').classList.contains('show')?hideBar():showBar()}};
+  [stage,$('wx'),$('msg')].forEach(el=>{el.addEventListener('pointerdown',down);el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;up(e)})})})();
+document.addEventListener('mousemove',e=>{if(e.pointerType!=='touch'&&!document.querySelector('.veil.show')&&e.movementX+e.movementY!==0)showBar()});
+document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))return;if(e.key==='ArrowRight')display(1);else if(e.key==='ArrowLeft')display(-1);else if(e.key===' ')$('bPlay').onclick()});
+let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullObs(WX.gen);pullFc(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}if(show.pos>=0)schedule()}});
+document.addEventListener('pointerdown',()=>{if(!lock||lock.released)keepAwake()});
+
+/* ================= go ================= */
+function startAll(){document.body.classList.toggle('demo',DEMO);applyFit();startShow();startWeather()}
+$('verTop').textContent='(v'+VERSION+')';keepAwake();startAll();
+</script>
+</body>
+</html>
