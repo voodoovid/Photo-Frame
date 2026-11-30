@@ -275,7 +275,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.5';
+const VERSION='1.6';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -577,6 +577,20 @@ document.addEventListener('pointerdown',()=>{if(!lock||lock.released)keepAwake()
 
 /* ================= go ================= */
 function startAll(){document.body.classList.toggle('demo',DEMO);applyFit();startShow();startWeather()}
+/* ================= auto-update =================
+   Looks for a newer version on open, every 30 min and whenever the app comes back to the front.
+   The ?v= address skips any saved old copy, so the installed app always gets the newest page. */
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)}return false};
+async function checkUpdate(){
+  try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const m=(await r.text()).match(/const VERSION='([\d.]+)'/);if(!m||!newer(m[1],VERSION))return;
+    try{if(sessionStorage.getItem('pf_upd')===m[1])return;sessionStorage.setItem('pf_upd',m[1])}catch(e){}
+    const go=()=>{toast('Updating to v'+m[1]+'…');setTimeout(()=>location.replace(location.pathname+'?v='+m[1]),1200)};
+    if(document.querySelector('.veil.show')){const w=setInterval(()=>{if(!document.querySelector('.veil.show')){clearInterval(w);go()}},2000)}else go()}
+  catch(e){}}
+setTimeout(checkUpdate,3000);setInterval(checkUpdate,30*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+
 $('verTop').textContent='(v'+VERSION+')';keepAwake();startAll();
 </script>
 </body>
