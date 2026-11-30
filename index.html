@@ -154,15 +154,25 @@ html.android #clock.right{left:auto;right:16px}
 html.android .wx-temp{letter-spacing:-.02em}
 html.android .pop{background:rgba(20,25,35,.97)}
 /* ---- v1.7 long strip along the bottom (both iPad and Fire) ---- */
-#wx{display:flex;align-items:stretch;padding:.6em .4em;min-width:50vw}
+#wx{display:flex;align-items:stretch;padding:.6em .4em}
 #wx .wx-top{padding:0 1.2em;gap:.7em}
-#wx .wx-temp{font-size:5em}#wx .wx-ico{width:3.6em;height:3.6em}
+#wx .wx-temp{font-size:6.4em}#wx .wx-ico{width:4.8em;height:4.8em}
+#wx .wx-fl{display:flex;flex-direction:column;align-items:center;align-self:center;line-height:1.1}
+#wx .wx-fl b{font-size:.8em;font-weight:600;opacity:.8;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+#wx .wx-fl span{font-size:1.7em;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#wx .wc.hrs{flex-direction:row;gap:1.1em;align-items:center}
+#wx .hc{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#wx .hc b{font-size:.85em;font-weight:600;opacity:.8;white-space:nowrap}
+#wx .hc .hi{width:3.4em;height:3.4em;margin:0}#wx .hc .hi svg{width:100%;height:100%;display:block}
+#wx .hc .ht{font-size:1.35em;font-weight:700;font-variant-numeric:tabular-nums}
+#wx .wc.now{width:15.8em;flex:none;box-sizing:border-box}
+#wx .now .v{font-size:1.85em;overflow:hidden;text-overflow:ellipsis}
+#wx .now .r2{font-size:1.25em;font-weight:700;white-space:nowrap}
 #wx .wc{display:flex;flex-direction:column;justify-content:center;padding:0 1.4em;border-left:1px solid rgba(255,255,255,.18)}
 #wx .wc>b{font-size:.95em;font-weight:600;opacity:.8;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
 #wx .wc .v{font-size:2.3em;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#wx .now{flex:1}
 #wx .wx-vane{display:none;flex-direction:row;align-items:center;gap:.6em;margin:0;text-align:left}#wx.wind .wx-vane{display:flex}
-#wx #dial{width:3.6em;height:3.6em;margin:0}
+#wx #dial{width:5.2em;height:5.2em;margin:0}#wx .vt{min-width:5.6em}
 #wx .vs{font-size:1.45em;margin:0}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.2em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
@@ -186,9 +196,10 @@ html.android .pop{background:rgba(20,25,35,.97)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div></div>
+  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span id="wxFeels">(--°)</span></div></div>
   <div class="wc"><b>High</b><span class="v" id="wxHi">--°</span></div>
-  <div class="wc now"><b>Now</b><span class="v" id="wxRate">--</span></div>
+  <div class="wc hrs" id="wxHrs"></div>
+  <div class="wc now"><b>Rain now</b><span class="v" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
   <div class="wc"><b>Rain today</b><span class="v st" id="wxRain">--</span></div>
     <div class="wx-vane wc"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
@@ -300,7 +311,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.8';
+const VERSION='1.9';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -460,7 +471,8 @@ function setWind(kmh,dir,gust){
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
   const r=o.precip_accum_local_day;$('wxRain').textContent=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+' mm';
-  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[1]?rw[0]+' rain \u00b7 '+rw[1]:rw[0];
+  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';
+  if(o.feels_like!=null)$('wxFeels').textContent='('+deg(o.feels_like)+')';
   if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
@@ -469,6 +481,10 @@ function paintForecast(f){
   if(daily[0])$('wxHi').textContent=deg(daily[0].air_temp_high);
   if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
     wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
+  if(cc.feels_like!=null&&(!WX.obs||WX.obs.feels_like==null))$('wxFeels').textContent='('+deg(cc.feels_like)+')';
+  const hr=(f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000;
+  $('wxHrs').innerHTML=[3,6,9].map(n=>{const h=hr.find(x=>x.time>=now+n*3600-1800);if(!h)return'';const d=new Date(h.time*1000),H=d.getHours();
+    return`<div class="hc"><b>${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(h.icon)}</div><div class="ht">${deg(h.air_temperature)}</div></div>`}).join('');
   const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $('wxDays').innerHTML=daily.slice(1,6).map(d=>`<div class="cell"><div class="t">${DN[new Date(d.day_start_local*1000).getDay()]}</div><div class="i">${wxIcon(d.icon)}</div><div class="v">${deg(d.air_temp_high)} <span class="lo">${deg(d.air_temp_low)}</span></div><div class="p">${Math.round(d.precip_probability||0)}%</div></div>`).join('')}
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===401||r.status===403?'Tempest did not accept that token':'Tempest error '+r.status);return r.json()}
@@ -479,12 +495,15 @@ async function pullObs(gen){try{const j=await getJSON(API+'observations/station/
 async function pullFc(gen){try{const j=await getJSON(fcURL(store.get(LS.tok),WX.station));if(gen===WX.gen)paintForecast(j)}catch(e){}}
 function openSocket(gen){
   if(gen!==WX.gen||!WX.device)return;try{WX.ws&&WX.ws.close()}catch(e){}
-  const ws=WX.ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(store.get(LS.tok)));
-  ws.onopen=()=>{WX.wsTry=0;ws.send(JSON.stringify({type:'listen_rapid_start',device_id:WX.device,id:'pf-wind'}))};
+  WX.wsAt=Date.now();const ws=WX.ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(store.get(LS.tok)));
+  ws.onopen=()=>{WX.wsTry=0;WX.wsAt=Date.now();ws.send(JSON.stringify({type:'listen_rapid_start',device_id:WX.device,id:'pf-wind'}))};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='rapid_wind'&&m.ob){WX.lastRapid=Date.now();setWind(m.ob[1]*3.6,m.ob[2],null);liveTag()}};
   ws.onclose=()=>{if(gen===WX.gen&&WX.ws===ws)setTimeout(()=>openSocket(gen),Math.min(30000,2000*++WX.wsTry))};ws.onerror=()=>{try{ws.close()}catch(e){}}}
 function liveTag(){const on=Date.now()-WX.lastRapid<15000,e=$('wxLive');e.classList.toggle('on',on);e.textContent=on?'Live':(WX.lastRapid?'Paused':'Waiting')}
 setInterval(liveTag,5000);
+/* wind watchdog: Tempest sends wind every 3 s; if nothing arrives for 15 s the link has stalled, so reconnect */
+setInterval(()=>{if(DEMO||!WX.device||!WX.ws||document.visibilityState!=='visible')return;
+  const last=Math.max(WX.lastRapid||0,WX.wsAt||0);if(Date.now()-last>15000){WX.wsAt=Date.now();openSocket(WX.gen)}},5000);
 function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0}
 async function startWeather(){
   stopWeather();const gen=WX.gen;paintWxVisible();
@@ -499,7 +518,7 @@ function demoWeather(gen){
   paintObs({air_temperature:7.4,feels_like:5.1,precip_accum_local_day:4.2,precip:.03,wind_avg:3,wind_gust:6,wind_direction:200});
   paintForecast({current_conditions:{icon:'rainy',conditions:'Light Rain'},forecast:{
     daily:Array.from({length:7},(_,i)=>({day_start_local:t+i*86400,air_temp_high:9-i%3,air_temp_low:3+i%2,precip_probability:[80,60,30,10,70,90,40][i],icon:ic[i%6]})),
-    hourly:Array.from({length:8},(_,i)=>({time:t+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
+    hourly:Array.from({length:12},(_,i)=>({time:Math.ceil(t/3600)*3600+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5,5,10,20,30][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
 /* shrink the strip just enough to always fit the screen width */
