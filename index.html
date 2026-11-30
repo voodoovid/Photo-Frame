@@ -214,8 +214,8 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 <div id="wx" class="off">
   <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
   <div class="blk bM">
-  <div class="wc hrs" id="wxHrs"></div>
   <div class="wc now"><b>Rain now</b><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
+  <div class="wc hrs" id="wxHrs"></div>
   <div class="strip" id="wxDays"></div></div>
   <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 84v8M8 50h8M84 50h8"/></g>
@@ -325,7 +325,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.3';
+const VERSION='2.4';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
