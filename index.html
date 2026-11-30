@@ -168,13 +168,14 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .wx-temp{font-size:8.5em}#wx .wx-ico{width:6.2em;height:6.2em}
 #wx .wx-fl{display:flex;flex-direction:column;align-items:center;align-self:center;line-height:1.1}
 #wx .wx-fl b{font-size:.9em;font-weight:600;opacity:.8;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+#wx .wx-fl .hl{margin-top:.45em}
 #wx .wx-fl span{font-size:2.2em;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#wx .wc.hrs{flex-direction:row;gap:1.2em;align-items:center}
+#wx .wc.hrs{flex-direction:row;gap:1.7em;align-items:center}
 #wx .hc{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:.35em;align-items:center;line-height:1.05}
 #wx .hc .hi{grid-row:1/3}#wx .hc b{text-align:left}#wx .hc .ht{text-align:left}
-#wx .hc b{font-size:1.15em;font-weight:700;opacity:.9;white-space:nowrap}
-#wx .hc .hi{width:3.4em;height:3.4em;margin:0;grid-column:1}#wx .hc .hi svg{width:100%;height:100%;display:block}
-#wx .hc .ht{font-size:1.8em;font-weight:700;font-variant-numeric:tabular-nums}
+#wx .hc b{font-size:1.5em;font-weight:700;opacity:.9;white-space:nowrap}
+#wx .hc .hi{width:5em;height:5em;margin:0;grid-column:1}#wx .hc .hi svg{width:100%;height:100%;display:block}
+#wx .hc .ht{font-size:2.6em;font-weight:700;font-variant-numeric:tabular-nums}
 #wx .wc.now{width:10.6em;flex:none;box-sizing:border-box;padding:0 .8em}
 #wx .now .v{font-size:1.5em;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #wx .now .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
@@ -211,9 +212,8 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span></div></div></div>
+  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
   <div class="blk bM">
-  <div class="wc hi-c"><b>High</b><span class="v st" id="wxHi">--°</span></div>
   <div class="wc hrs" id="wxHrs"></div>
   <div class="wc now"><b>Rain now</b><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
   <div class="strip" id="wxDays"></div></div>
@@ -325,7 +325,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.2';
+const VERSION='2.3';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
