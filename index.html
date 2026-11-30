@@ -218,10 +218,9 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
   <div class="wc now"><b>Rain now</b><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div>
   <div class="strip" id="wxDays"></div></div>
   <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
-          <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
-          <text x="50" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">N</text>
-          <g id="dialPtr"><path d="M50 34 L62 8 L50 14 L38 8 Z" fill="#f4b942" stroke="#111" stroke-width="1.2"/><path d="M50 32V50" stroke="#f4b942" stroke-width="4" stroke-linecap="round"/></g>
-          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
+          <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 84v8M8 50h8M84 50h8"/></g>
+          <text x="50" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">N</text>
+          <g id="dialPtr"><polygon points="50,23 61.5,42 53.6,42 53.6,79 46.4,79 46.4,42 38.5,42" fill="#f4b942" stroke="#111" stroke-width="1" stroke-linejoin="round"/></g></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
 </div>
 
 <!-- Settings (floating pop-up) -->
@@ -326,7 +325,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.1';
+const VERSION='2.2';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -482,7 +481,7 @@ function wxIcon(name){
 function setWind(kmh,dir,gust){
   if(kmh!=null)$('wxWind').textContent=kmh<10?kmh.toFixed(1):Math.round(kmh);
   if(gust!=null)$('wxGust').textContent=Math.round(gust);
-  if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
+  if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir+180-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
 /* rain drops behind the temp: on while the station measures rain, held 10 min so light rain doesn't flicker */
 function setRainFx(rate){const el=$('wxRainFx');if(rate>0){setRainFx.last=Date.now();setRainFx.rate=rate}
   else if(Date.now()-(setRainFx.last||0)<600000)rate=setRainFx.rate||0;
