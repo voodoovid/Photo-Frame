@@ -114,6 +114,9 @@ select option{color:#000}
 .btn.dan{border-color:rgba(255,90,82,.7);color:#ffb3ae!important}
 .btn:active{transform:scale(.97)}
 .btn[disabled],.btn.dis{opacity:.4;pointer-events:none}
+.reveal{display:none;margin:10px 0 2px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid var(--line);font:600 15px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;word-break:break-all;-webkit-user-select:all;user-select:all;color:#fff}
+.reveal.show{display:block}
+.reveal small{display:block;font:500 12px/1.4 -apple-system,system-ui,sans-serif;letter-spacing:0;color:rgba(255,255,255,.6);margin-bottom:4px}
 .stat{font-size:14px;font-weight:600;margin:8px 0 2px;min-height:20px}
 .ok{color:var(--green)}.bad{color:var(--red)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:44px}
@@ -193,7 +196,9 @@ html.android .pop{background:rgba(20,25,35,.97)}
       <div class="row"><input type="password" id="tokIn" placeholder="Tempest token" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:220px">
         <button class="btn pri" id="tokSave" data-hint="Save the token on this device and connect to your station">Save</button></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="tokCopy" data-hint="Copy the saved token to the clipboard">Copy token</button>
+        <button class="btn" id="tokShow" data-rv="tokRv" data-hint="Show or hide the saved token so you can read it or type it on another device">Show token</button>
         <button class="btn dan" id="tokDel" data-hint="Remove the token from this device (asks first)">Remove token</button></div>
+      <div class="reveal" id="tokRv"></div>
       <div class="stat" id="tokStat"></div>
     </section>
     <section>
@@ -216,6 +221,8 @@ html.android .pop{background:rgba(20,25,35,.97)}
         <div class="fld"><label>Include subfolders</label><div><button class="sw" id="oRec" data-hint="Also show photos inside subfolders"></button></div></div>
         <p style="margin-top:14px"><b>Set up another device:</b> copy the setup code, then paste it into Settings on the other device. It holds your app key and sign-in, so treat it like a password.</p>
         <div class="row"><button class="btn pri" id="dbxCopyCode" data-hint="Copy one code holding the app key and sign-in, to paste on another device">Copy setup code</button><button class="btn" id="dbxCopyKey" data-hint="Copy just the Dropbox app key">Copy app key</button></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="codeShow" data-rv="codeRv" data-hint="Show or hide the setup code so you can read it or type it on another device">Show setup code</button><button class="btn" id="keyShow" data-rv="keyRv" data-hint="Show or hide the Dropbox app key">Show app key</button></div>
+        <div class="reveal" id="codeRv"></div><div class="reveal" id="keyRv"></div>
         <div class="row" style="margin-top:14px"><button class="btn dan" id="dbxOut" data-hint="Disconnect Dropbox from this device (asks first)">Disconnect Dropbox</button></div>
       </div>
       <div class="stat" id="dbxStat"></div>
@@ -268,7 +275,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.4';
+const VERSION='1.5';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -482,7 +489,7 @@ const seg=(id,key,after)=>{const el=$(id);el.querySelectorAll('button').forEach(
 const sw=(id,key,after)=>{const el=$(id);el.classList.toggle('on',!!S[key]);el.onclick=()=>{S[key]=!S[key];saveS();el.classList.toggle('on',S[key]);after&&after()}};
 function paintSettings(){
   const tok=store.get(LS.tok);$('tokIn').value='';$('tokIn').placeholder=tok?'Token saved (••••'+tok.slice(-4)+')':'Tempest token';
-  $('tokCopy').disabled=$('tokDel').disabled=!tok;
+  $('tokCopy').disabled=$('tokDel').disabled=$('tokShow').disabled=!tok;if(!tok){$('tokRv').classList.remove('show');$('tokRv').textContent='';$('tokShow').textContent='Show token'}
   if(!$('tokStat').textContent||!tok){$('tokStat').className='stat'+(tok?' ok':'');$('tokStat').textContent=tok?(WX.name?'Connected to '+WX.name:'Token saved on this device.'):'No token saved.'}
   const on=DBX.connected();$('dbxOn').style.display=on?'':'none';$('dbxOff').style.display=on?'none':'';
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
@@ -491,8 +498,16 @@ function paintSettings(){
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
-function openSettings(){paintSettings();$('settings').classList.add('show');hideBar()}
-$('sDone').onclick=()=>$('settings').classList.remove('show');
+function openSettings(){hideReveals();paintSettings();$('settings').classList.add('show');hideBar()}
+$('sDone').onclick=()=>{hideReveals();$('settings').classList.remove('show')};
+/* Show / hide saved values (hidden again whenever Settings closes) */
+const setupCode=()=>'PF1.'+btoa(JSON.stringify({k:store.get(LS.key),r:store.get(LS.ref)}));
+const RV={tokShow:['tokRv','token',()=>store.get(LS.tok),'Tempest token'],codeShow:['codeRv','setup code',()=>store.get(LS.ref)?setupCode():'','Setup code — paste or type into “Setup code from another device”'],keyShow:['keyRv','app key',()=>store.get(LS.key),'Dropbox app key']};
+function hideReveals(){Object.entries(RV).forEach(([b,[id,name]])=>{const e=$(id);e.classList.remove('show');e.textContent='';$(b).textContent='Show '+name})}
+Object.entries(RV).forEach(([b,[id,name,get,label]])=>{$(b).onclick=()=>{const e=$(id),open=e.classList.contains('show');
+  if(open){e.classList.remove('show');e.textContent='';$(b).textContent='Show '+name;return}
+  const v=get();if(!v){toast('Nothing saved yet');return}
+  e.innerHTML='';const sm=document.createElement('small');sm.textContent=label+' · tap to select';e.appendChild(sm);e.appendChild(document.createTextNode(v));e.classList.add('show');$(b).textContent='Hide '+name}});
 $('oInt').onchange=e=>{S.interval=+e.target.value;saveS();schedule()};
 $('tokSave').onclick=async()=>{const v=$('tokIn').value.trim(),st=$('tokStat');if(!v){st.className='stat bad';st.textContent='Paste a token first.';return}
   st.className='stat';st.textContent='Checking…';try{const s=await findStation(v);store.set(LS.tok,v);if(DEMO){DEMO=false;startShow()}WX.name=s.name;st.className='stat ok';st.textContent='Connected to '+s.name;paintSettings();startWeather()}
@@ -500,7 +515,7 @@ $('tokSave').onclick=async()=>{const v=$('tokIn').value.trim(),st=$('tokStat');i
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast('Copy was blocked by the browser')}};
 $('tokCopy').onclick=()=>copy(store.get(LS.tok)||'','Token copied');
 $('dbxCopyKey').onclick=()=>copy(store.get(LS.key)||'','App key copied');
-$('dbxCopyCode').onclick=()=>copy('PF1.'+btoa(JSON.stringify({k:store.get(LS.key),r:store.get(LS.ref)})),'Setup code copied');
+$('dbxCopyCode').onclick=()=>copy(setupCode(),'Setup code copied');
 $('setupUse').onclick=async()=>{const st=$('dbxStat'),oldK=store.get(LS.key);let j;
   try{const v=$('setupIn').value.trim();if(v.slice(0,4)!=='PF1.')throw 0;j=JSON.parse(atob(v.slice(4)));if(!j.k||!j.r)throw 0}catch(e){st.className='stat bad';st.textContent='That is not a Photo Frame setup code.';return}
   st.className='stat';st.textContent='Connecting…';store.set(LS.key,j.k);store.set(LS.ref,j.r);DBX.access=null;
@@ -511,7 +526,7 @@ $('keyIn').oninput=prepAuthLink;$('dbxFin').onclick=finishAuth;
 $('dbxOut').onclick=async()=>{if(await confirmBox('Disconnect Dropbox?','Photos will stop on this device until you connect again. Other devices stay connected, and nothing in your Dropbox is changed.','Disconnect')){
   store.del(LS.ref);DBX.access=null;$('dbxStat').textContent='';paintSettings();startShow()}};
 $('folderSave').onclick=()=>{S.folder=normPath($('folderIn').value);saveS();$('folderIn').value=S.folder||'/';$('dbxStat').className='stat ok';$('dbxStat').textContent='Using '+(S.folder||'the whole Dropbox')+'.';startShow()};
-$('demoBtn').onclick=()=>{DEMO=!DEMO;$('settings').classList.remove('show');startAll()};
+$('demoBtn').onclick=()=>{DEMO=!DEMO;hideReveals();$('settings').classList.remove('show');startAll()};
 /* folder browser */
 let fbPath='';
 async function fbLoad(p){fbPath=p;$('fbPath').textContent=p||'/ (whole Dropbox)';const L=$('fbList');L.innerHTML='<p>Loading…</p>';
