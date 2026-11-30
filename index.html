@@ -178,7 +178,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .hc .ht{font-size:2.6em;font-weight:700;font-variant-numeric:tabular-nums}
 /* v2.5 rain-now readout sits under the condition icon (no heading); icon nudged up */
 #wx .wx-icol{display:flex;flex-direction:column;align-items:center;align-self:center;margin-top:-.9em;line-height:1.1;text-align:center}
-#wx .wx-rain{display:flex;flex-direction:column;align-items:center;margin-top:-.35em;max-width:7.5em}
+#wx .wx-rain{display:flex;flex-direction:column;align-items:center;margin-top:-.35em;max-width:8.5em}
 #wx .wx-rain .v{font-size:1.45em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #wx .wx-rain .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
 #wx .wx-vane,#wx.wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
@@ -189,8 +189,9 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .bL{position:relative;overflow:hidden}
 #wx .bL .wx-top{position:relative;z-index:1}
 .rainfx{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity 1.2s}
-.rainfx.on{opacity:1}
-.rainfx i{position:absolute;top:-30%;width:.17em;height:1.9em;border-radius:99px;background:linear-gradient(rgba(140,205,255,0),rgba(185,225,255,1));box-shadow:0 0 .25em rgba(120,190,255,.5);animation:drop linear infinite}
+.rainfx.on{opacity:.7}
+/* v2.6: softer rain — fewer, thinner, fainter drops with no glow */
+.rainfx i{position:absolute;top:-30%;width:.1em;height:1.5em;border-radius:99px;background:linear-gradient(rgba(160,210,255,0),rgba(200,228,255,.8));animation:drop linear infinite}
 @keyframes drop{from{transform:translateY(0) rotate(8deg)}to{transform:translateY(16em) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){.rainfx i{animation-duration:6s!important}}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
@@ -326,7 +327,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.5';
+const VERSION='2.6';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -460,7 +461,16 @@ const API='https://swd.weatherflow.com/swd/rest/';
 const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
 const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
-function rainWord(rate){if(!(rate>0))return['Dry',''];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
+/* v2.6: condition wording uses Whether (or not)'s words — Tempest's rain category while the station measures rain, otherwise the sky (Sunny, Partly cloudy, Overcast...) */
+const tpRainWord=r=>r<0.25?'Very light rain':r<1?'Light rain':r<4?'Moderate rain':r<16?'Heavy rain':r<50?'Very heavy rain':'Extreme rain';
+const SKY={'clear-day':'Sunny','clear-night':'Clear','partly-cloudy-day':'Partly cloudy','partly-cloudy-night':'Partly cloudy',cloudy:'Overcast',foggy:'Fog',rainy:'Rain','possibly-rainy-day':'Showers','possibly-rainy-night':'Showers',
+  snow:'Snow','possibly-snow-day':'Snow showers','possibly-snow-night':'Snow showers',sleet:'Freezing rain','possibly-sleet-day':'Freezing rain','possibly-sleet-night':'Freezing rain',
+  thunderstorm:'Thunderstorms','possibly-thunderstorm-day':'Thunderstorms','possibly-thunderstorm-night':'Thunderstorms',windy:'Windy'};
+function rainWord(rate){if(rate>0)return[tpRainWord(rate),(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h'];
+  const ic=WX.fc&&WX.fc.current_conditions&&WX.fc.current_conditions.icon;return[ic?(SKY[ic]||'Cloudy'):'--','']}
+function paintCond(){const rw=rainWord(((WX.obs&&WX.obs.precip)||0)*60),e=$('wxRate');e.textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';fitCond()}
+/* shrink the wording to fit on one line under the icon (never cut off) */
+function fitCond(){const e=$('wxRate'),max=parseFloat(getComputedStyle(e.parentNode).fontSize)*8.3;e.style.fontSize='';let f=1.45;while(e.scrollWidth>max&&f>.9){f-=.05;e.style.fontSize=f.toFixed(2)+'em'}}
 function wxIcon(name){
   const n=(name||'cloudy'),night=/night/.test(n),k=n.replace('possibly-','').replace(/-(day|night)$/,'');
   const sun='<circle cx="32" cy="32" r="11" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
@@ -486,20 +496,20 @@ function setWind(kmh,dir,gust){
 /* rain drops behind the temp: on while the station measures rain, held 10 min so light rain doesn't flicker */
 function setRainFx(rate){const el=$('wxRainFx');if(rate>0){setRainFx.last=Date.now();setRainFx.rate=rate}
   else if(Date.now()-(setRainFx.last||0)<600000)rate=setRainFx.rate||0;
-  const n=rate>0?(rate<1?16:rate<4?30:rate<16?48:64):0;if(n===setRainFx.n)return;setRainFx.n=n;
+  const n=rate>0?(rate<1?7:rate<4?12:rate<16?18:24):0;if(n===setRainFx.n)return;setRainFx.n=n;
   if(!n){el.classList.remove('on');setTimeout(()=>{if(!setRainFx.n)el.innerHTML=''},1300);return}
   const sp=rate<1?1.3:rate<4?1:rate<16?.8:.65;let h='';
-  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*104-2).toFixed(1)}%;animation-duration:${(sp*(.8+Math.random()*.4)).toFixed(2)}s;animation-delay:-${(Math.random()*2).toFixed(2)}s;opacity:${(.45+Math.random()*.5).toFixed(2)}"></i>`;
+  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*104-2).toFixed(1)}%;animation-duration:${(sp*(.8+Math.random()*.4)).toFixed(2)}s;animation-delay:-${(Math.random()*2).toFixed(2)}s;opacity:${(.25+Math.random()*.3).toFixed(2)}"></i>`;
   el.innerHTML=h;el.classList.add('on')}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
-  const rw=rainWord((o.precip||0)*60);setRainFx((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';
+  setRainFx((o.precip||0)*60);paintCond();
   if(o.feels_like!=null)$('wxFeels').textContent='('+deg(o.feels_like)+')';
   if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
   WX.fc=f;requestAnimationFrame(fitWx);const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
-  $('wxIco').innerHTML=wxIcon(cc.icon);
+  $('wxIco').innerHTML=wxIcon(cc.icon);paintCond();
   if(daily[0])$('wxHi').textContent=deg(daily[0].air_temp_high);
   if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
     wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
@@ -546,7 +556,7 @@ function demoWeather(gen){
 /* shrink the strip just enough to always fit the screen width */
 function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(document.documentElement.classList.contains('android')?32:36);
   for(let i=0;i<4;i++){const need=Math.max(w.scrollWidth,w.getBoundingClientRect().width);if(need<=room)break;
-    w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*room/need*.98).toFixed(2)+'px'}}
+    w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*room/need*.98).toFixed(2)+'px'}fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
