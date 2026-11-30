@@ -153,6 +153,18 @@ html.android #clock{top:16px;left:16px}
 html.android #clock.right{left:auto;right:16px}
 html.android .wx-temp{letter-spacing:-.02em}
 html.android .pop{background:rgba(20,25,35,.97)}
+/* ---- v1.7 long strip along the bottom (both iPad and Fire) ---- */
+#wx{display:flex;align-items:stretch;padding:.6em .4em;min-width:50vw}
+#wx .wx-top{padding:0 1.2em;gap:.7em}
+#wx .wx-temp{font-size:5em}#wx .wx-ico{width:3.6em;height:3.6em}
+#wx .wc{display:flex;flex-direction:column;justify-content:center;padding:0 1.4em;border-left:1px solid rgba(255,255,255,.18)}
+#wx .wc>b{font-size:.95em;font-weight:600;opacity:.8;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+#wx .wc .v{font-size:2.3em;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#wx .now{flex:1}
+#wx .wx-vane{display:none;flex-direction:row;align-items:center;gap:.6em;margin:0;text-align:left}#wx.wind .wx-vane{display:flex}
+#wx #dial{width:3.6em;height:3.6em;margin:0}
+#wx .vs{font-size:1.45em;margin:0}
+#wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.2em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
@@ -174,15 +186,15 @@ html.android .pop{background:rgba(20,25,35,.97)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div>
-    <div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
+  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div></div>
+  <div class="wc"><b>High</b><span class="v" id="wxHi">--°</span></div>
+  <div class="wc now"><b>Now</b><span class="v" id="wxRate">--</span></div>
+  <div class="wc"><b>Rain today</b><span class="v st" id="wxRain">--</span></div>
+    <div class="wx-vane wc"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
           <text x="50" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">N</text>
           <g id="dialPtr"><path d="M50 34 L62 8 L50 14 L38 8 Z" fill="#f4b942" stroke="#111" stroke-width="1.2"/><path d="M50 32V50" stroke="#f4b942" stroke-width="4" stroke-linecap="round"/></g>
-          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div>
-  <div class="wx-line">High <span id="wxHi">--°</span></div>
-  <div class="wx-rate st" id="wxRate">&nbsp;</div>
-  <div class="wx-sub">Rain today <span class="st" id="wxRain">--</span></div>
+          <circle cx="50" cy="50" r="5" fill="#f4b942"/></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div>
   <div class="strip" id="wxDays"></div>
 </div>
 
@@ -275,7 +287,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.6';
+const VERSION='1.7';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -409,7 +421,7 @@ const API='https://swd.weatherflow.com/swd/rest/';
 const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
 const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
-function rainWord(rate){if(!(rate>0))return['Dry now',''];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
+function rainWord(rate){if(!(rate>0))return['Dry',''];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
 function wxIcon(name){
   const n=(name||'cloudy'),night=/night/.test(n),k=n.replace('possibly-','').replace(/-(day|night)$/,'');
   const sun='<circle cx="32" cy="32" r="11" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
@@ -433,13 +445,13 @@ function setWind(kmh,dir,gust){
   if(gust!=null)$('wxGust').textContent=Math.round(gust);
   if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
-  WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);
+  WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
   const r=o.precip_accum_local_day;$('wxRain').textContent=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+' mm';
   const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[1]?rw[0]+' rain \u00b7 '+rw[1]:rw[0];
   if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
-  WX.fc=f;const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
+  WX.fc=f;requestAnimationFrame(fitWx);const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
   $('wxIco').innerHTML=wxIcon(cc.icon);
   if(daily[0])$('wxHi').textContent=deg(daily[0].air_temp_high);
   if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
@@ -477,7 +489,12 @@ function demoWeather(gen){
     hourly:Array.from({length:8},(_,i)=>({time:t+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
-function paintWxVisible(){$('wx').className=(S.corner==='right'?'right ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');
+/* shrink the strip just enough to always fit the screen width */
+function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(document.documentElement.classList.contains('android')?32:36);
+  for(let i=0;i<4;i++){const need=Math.max(w.scrollWidth,w.getBoundingClientRect().width);if(need<=room)break;
+    w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*room/need*.98).toFixed(2)+'px'}}
+addEventListener('resize',()=>requestAnimationFrame(fitWx));
+function paintWxVisible(){$('wx').className=(S.corner==='right'?'right ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
