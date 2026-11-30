@@ -41,21 +41,28 @@ body.fill .layer .bg{display:none}
 body.demo #demoTag{display:block}
 
 /* ---------- weather panel ---------- */
-#wx{position:fixed;bottom:calc(var(--sab) + 18px);left:calc(var(--sal) + 18px);width:25.5em;font-size:16px;padding:1em 1.05em .7em;border-radius:1.4em;background:var(--glass);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);box-shadow:0 10px 40px rgba(0,0,0,.45);z-index:10;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:opacity .5s}
+#wx,#clock{position:fixed;font-size:16px;padding:.9em 1.3em 1em;border-radius:1.5em;background:rgba(10,14,22,.22);border:1px solid rgba(255,255,255,.1);
+  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);z-index:10;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.6);transition:opacity .5s}
+#wx{bottom:calc(var(--sab) + 18px);left:calc(var(--sal) + 18px)}
 #wx.right{left:auto;right:calc(var(--sar) + 18px)}
-#wx.s{font-size:13px}#wx.l{font-size:19px}
-#wx.off{opacity:0;pointer-events:none}
+#clock{top:calc(var(--sat) + 18px);left:calc(var(--sal) + 18px)}
+#clock.right{left:auto;right:calc(var(--sar) + 18px);text-align:right}
+#wx.s,#clock.s{font-size:13px}#wx.l,#clock.l{font-size:20px}
+#wx.off,#clock.off,#bar.show~#clock{opacity:0;pointer-events:none}
+#ckTime{font-size:6em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ckTime small{font-size:.32em;font-weight:700;letter-spacing:.02em;margin-left:.25em}
+#ckDate{font-size:1.45em;font-weight:600;margin-top:.25em;white-space:nowrap}
 .st{color:var(--yellow)}
-.wx-top{display:flex;align-items:center;gap:.7em}
-.wx-ico{width:3.6em;height:3.6em;flex:none}
+.wx-top{display:flex;align-items:center;gap:.9em}
+.wx-ico{width:5em;height:5em;flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 .wx-ico svg,.cell svg{width:100%;height:100%;display:block}
-.wx-temp{font-size:3.7em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.wx-cond{margin-left:auto;text-align:right;line-height:1.35}
-.wx-cond .c{font-size:1.12em;font-weight:700}
+.wx-temp{font-size:7em;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.wx-line{font-size:1.9em;font-weight:700;margin-top:.25em;white-space:nowrap}
+.wx-rate{font-size:1.45em;font-weight:700;margin-top:.2em;white-space:nowrap}
+.wx-sub{font-size:1.1em;font-weight:600;margin-top:.15em;white-space:nowrap}
 .sub{font-size:.84em;font-weight:500}
-.wx-mid{display:grid;grid-template-columns:1fr 1.45fr;gap:.6em;margin-top:.8em}
-.box{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:.6em .75em}
+.box{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:.6em .75em}
+#wxWindBox{display:none;margin-top:.8em}#wx.wind #wxWindBox{display:block}
 .lab{font-size:.72em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:.6em}
 .big{font-size:1.65em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .big small{font-size:.5em;font-weight:600;margin-left:.15em}
@@ -64,16 +71,14 @@ body.demo #demoTag{display:block}
 .windrow{display:flex;align-items:center;gap:.7em;margin-top:.2em}
 #dial{width:4.5em;height:4.5em;flex:none}
 #dialPtr{transition:transform 1.2s cubic-bezier(.3,.9,.3,1);transform-origin:50px 50px}
-.strip{display:grid;gap:.25em;margin-top:.7em;padding-top:.65em;border-top:1px solid var(--line)}
-#wxHours{grid-template-columns:repeat(6,1fr)}#wxDays{grid-template-columns:repeat(5,1fr)}
+.strip{display:none;gap:.25em;margin-top:.8em;padding-top:.7em;border-top:1px solid var(--line)}
+#wx.days #wxDays{display:grid;grid-template-columns:repeat(5,1fr);min-width:20em}
 .cell{text-align:center;font-size:.86em;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
 .cell .t{font-size:.9em;font-weight:700}
 .cell .i{width:1.9em;height:1.9em;margin:.1em auto}
 .cell .v{font-size:1.14em;font-weight:700}
 .cell .p{color:var(--blue)}
-.cell .w{font-size:.86em}
 .cell .lo{opacity:.92;font-weight:500}
-.wx-foot{font-size:.7em;font-weight:500;margin-top:.7em;display:flex;justify-content:space-between;gap:1em}
 
 /* ---------- centre message ---------- */
 #msg{position:fixed;inset:0;display:none;place-items:center;z-index:5;padding:24px;text-align:center}
@@ -139,9 +144,11 @@ html.android body{font-family:Roboto,"Google Sans",system-ui,sans-serif}
 html.android #bar{padding:12px 16px 26px}
 html.android #wx{bottom:16px;left:16px}
 html.android #wx.right{left:auto;right:16px}
+html.android #clock{top:16px;left:16px}
+html.android #clock.right{left:auto;right:16px}
 html.android .wx-temp{letter-spacing:-.02em}
 html.android .pop{background:rgba(20,25,35,.97)}
-@media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx{font-size:13px;width:calc(100vw - 24px);left:12px}}
+@media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
 <body>
@@ -159,15 +166,14 @@ html.android .pop{background:rgba(20,25,35,.97)}
   <button class="ib" id="bSet" data-hint="Settings: Tempest token, Dropbox sign-in, slideshow options"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 
+<div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
+
 <div id="wx" class="off">
-  <div class="wx-top">
-    <div class="wx-ico" id="wxIco"></div>
-    <div class="wx-temp st" id="wxTemp">--°</div>
-    <div class="wx-cond"><div class="c" id="wxCond">&nbsp;</div><div class="sub">Feels like <span class="st" id="wxFeels">--°</span></div><div class="sub">High <span id="wxHi">--°</span> · Low <span id="wxLo">--°</span></div></div>
-  </div>
-  <div class="wx-mid">
-    <div class="box"><div class="lab">Rain today</div><div class="big st" id="wxRain">--<small>mm</small></div><div class="sub st" id="wxRate">&nbsp;</div><div class="sub st" id="wxRate2">&nbsp;</div></div>
-    <div class="box"><div class="lab">Wind <span class="live" id="wxLive">Waiting</span></div>
+  <div class="wx-top"><div class="wx-ico" id="wxIco"></div><div class="wx-temp st" id="wxTemp">--°</div></div>
+  <div class="wx-line">High <span id="wxHi">--°</span></div>
+  <div class="wx-rate st" id="wxRate">&nbsp;</div>
+  <div class="wx-sub">Rain today <span class="st" id="wxRain">--</span></div>
+    <div class="box" id="wxWindBox"><div class="lab">Wind <span class="live" id="wxLive">Waiting</span></div>
       <div class="windrow">
         <svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 8v8M50 84v8M8 50h8M84 50h8"/></g>
@@ -177,10 +183,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
         <div><div class="big st"><span id="wxWind">--</span><small>km/h</small></div><div class="sub">From <span class="st" id="wxDir">--</span></div><div class="sub">Gust <span class="st" id="wxGust">--</span> km/h</div></div>
       </div>
     </div>
-  </div>
-  <div class="strip" id="wxHours"></div>
   <div class="strip" id="wxDays"></div>
-  <div class="wx-foot"><span id="wxStn" class="st"></span><span id="wxUpd"></span></div>
 </div>
 
 <!-- Settings (floating pop-up) -->
@@ -199,6 +202,9 @@ html.android .pop{background:rgba(20,25,35,.97)}
     <section>
       <h3>Dropbox photos</h3>
       <div id="dbxOff">
+        <p>Already set up on another device? Paste its setup code here.</p>
+        <div class="row"><input type="password" id="setupIn" placeholder="Setup code from another device" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:220px"><button class="btn pri" id="setupUse" data-hint="Connect Dropbox using a setup code copied from another device">Use code</button></div>
+        <p style="margin-top:16px"><b>Or set up from scratch:</b></p>
         <p>One-time setup. Sign-in happens on Dropbox's own page; this app never sees your password.</p>
         <ol><li>At <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> choose <b>Create app</b> → Scoped access → Full Dropbox → any name.</li>
           <li>On its <b>Permissions</b> tab tick <code>files.metadata.read</code> and <code>files.content.read</code>, then Submit.</li>
@@ -211,7 +217,9 @@ html.android .pop{background:rgba(20,25,35,.97)}
       <div id="dbxOn" style="display:none">
         <div class="fld"><label>Photo folder</label><div class="row"><input type="text" id="folderIn" placeholder="/ (whole Dropbox)" autocapitalize="off" spellcheck="false" style="flex:1;min-width:160px"><button class="btn" id="fbOpen" data-hint="Browse your Dropbox folders and pick one">Browse</button><button class="btn pri" id="folderSave" data-hint="Use this folder for the slideshow">Use</button></div></div>
         <div class="fld"><label>Include subfolders</label><div><button class="sw" id="oRec" data-hint="Also show photos inside subfolders"></button></div></div>
-        <div class="row"><button class="btn dan" id="dbxOut" data-hint="Disconnect Dropbox from this device (asks first)">Disconnect Dropbox</button></div>
+        <p style="margin-top:14px"><b>Set up another device:</b> copy the setup code, then paste it into Settings on the other device. It holds your app key and sign-in, so treat it like a password.</p>
+        <div class="row"><button class="btn pri" id="dbxCopyCode" data-hint="Copy one code holding the app key and sign-in, to paste on another device">Copy setup code</button><button class="btn" id="dbxCopyKey" data-hint="Copy just the Dropbox app key">Copy app key</button></div>
+        <div class="row" style="margin-top:14px"><button class="btn dan" id="dbxOut" data-hint="Disconnect Dropbox from this device (asks first)">Disconnect Dropbox</button></div>
       </div>
       <div class="stat" id="dbxStat"></div>
     </section>
@@ -226,7 +234,14 @@ html.android .pop{background:rgba(20,25,35,.97)}
       <h3>Weather panel</h3>
       <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
       <div class="fld"><label>Corner</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather in the bottom left corner">Bottom left</button><button data-v="right" data-hint="Weather in the bottom right corner">Bottom right</button></div></div>
-      <div class="fld"><label>Size</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
+      <div class="fld"><label>Size (weather and clock)</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
+      <div class="fld"><label>Show wind</label><div><button class="sw" id="oWind" data-hint="Add the live wind dial to the weather panel"></button></div></div>
+      <div class="fld"><label>Show 5-day forecast</label><div><button class="sw" id="oDays" data-hint="Add the 5-day forecast to the weather panel"></button></div></div>
+    </section>
+    <section>
+      <h3>Clock</h3>
+      <div class="fld"><label>Show clock</label><div><button class="sw" id="oClock" data-hint="Show the time and date over the photos"></button></div></div>
+      <div class="fld"><label>Corner</label><div class="seg" id="oCkCorner"><button data-v="left" data-hint="Clock in the top left corner">Top left</button><button data-v="right" data-hint="Clock in the top right corner">Top right</button></div></div>
     </section>
     <section>
       <h3>Connection tests</h3>
@@ -256,11 +271,11 @@ html.android .pop{background:rgba(20,25,35,.97)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='1.2';
+const VERSION='1.3';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',corner:'left',size:'m',showWx:true},JSON.parse(store.get(LS.set)||'{}'));
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',corner:'left',size:'m',showWx:true,showWind:false,showDays:false,showClock:true,clockCorner:'left'},JSON.parse(store.get(LS.set)||'{}'));
 const saveS=()=>store.set(LS.set,JSON.stringify(S));
 let DEMO=new URLSearchParams(location.search).has('demo');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -390,7 +405,7 @@ const API='https://swd.weatherflow.com/swd/rest/';
 const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
 const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
-function rainWord(rate){if(!(rate>0))return['Dry now','\u00a0'];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
+function rainWord(rate){if(!(rate>0))return['Dry now',''];const w=rate<.25?'Very light':rate<1?'Light':rate<4?'Moderate':rate<16?'Heavy':rate<50?'Very heavy':'Extreme';return[w,(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h']}
 function wxIcon(name){
   const n=(name||'cloudy'),night=/night/.test(n),k=n.replace('possibly-','').replace(/-(day|night)$/,'');
   const sun='<circle cx="32" cy="32" r="11" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
@@ -414,21 +429,17 @@ function setWind(kmh,dir,gust){
   if(gust!=null)$('wxGust').textContent=Math.round(gust);
   if(dir!=null&&(kmh==null||kmh>0)){$('wxDir').textContent=card(dir);let d=((dir-WX.angle)%360+540)%360-180;WX.angle+=d;$('dialPtr').style.transform='rotate('+WX.angle+'deg)'}}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
-  WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);$('wxFeels').textContent=deg(o.feels_like);
-  const r=o.precip_accum_local_day;$('wxRain').innerHTML=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+'<small>mm</small>';
-  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[0];$('wxRate2').textContent=rw[1];
+  WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);
+  const r=o.precip_accum_local_day;$('wxRain').textContent=(r==null?'--':r<10?(+r).toFixed(1):Math.round(r))+' mm';
+  const rw=rainWord((o.precip||0)*60);$('wxRate').textContent=rw[1]?rw[0]+' rain \u00b7 '+rw[1]:rw[0];
   if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
-  else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6);
-  $('wxUpd').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+  else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
-  WX.fc=f;const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[],hourly=(f.forecast&&f.forecast.hourly)||[];
-  $('wxIco').innerHTML=wxIcon(cc.icon);$('wxCond').textContent=cc.conditions||'';
-  if(daily[0]){$('wxHi').textContent=deg(daily[0].air_temp_high);$('wxLo').textContent=deg(daily[0].air_temp_low)}
-  if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,feels_like:cc.feels_like,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
+  WX.fc=f;const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
+  $('wxIco').innerHTML=wxIcon(cc.icon);
+  if(daily[0])$('wxHi').textContent=deg(daily[0].air_temp_high);
+  if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
     wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
-  const now=Date.now()/1000,hrs=hourly.filter(h=>h.time>now-600).slice(0,6);
-  const hl=h=>{const x=h.local_hour!=null?h.local_hour:new Date(h.time*1000).getHours();return(x%12||12)+(x<12?' AM':' PM')};
-  $('wxHours').innerHTML=hrs.map(h=>`<div class="cell"><div class="t">${hl(h)}</div><div class="i">${wxIcon(h.icon)}</div><div class="v">${deg(h.air_temperature)}</div><div class="p">${Math.round(h.precip_probability||0)}%</div><div class="p w">${h.precip>0?(+h.precip).toFixed(1)+' mm':'\u00a0'}</div><div class="w">${Math.round(h.wind_avg||0)} ${h.wind_direction_cardinal||card(h.wind_direction)}</div></div>`).join('');
   const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $('wxDays').innerHTML=daily.slice(1,6).map(d=>`<div class="cell"><div class="t">${DN[new Date(d.day_start_local*1000).getDay()]}</div><div class="i">${wxIcon(d.icon)}</div><div class="v">${deg(d.air_temp_high)} <span class="lo">${deg(d.air_temp_low)}</span></div><div class="p">${Math.round(d.precip_probability||0)}%</div></div>`).join('')}
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===401||r.status===403?'Tempest did not accept that token':'Tempest error '+r.status);return r.json()}
@@ -450,19 +461,24 @@ async function startWeather(){
   stopWeather();const gen=WX.gen;paintWxVisible();
   if(DEMO){demoWeather(gen);return}
   const tok=store.get(LS.tok);if(!tok)return;
-  try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);$('wxStn').textContent=s.name;
+  try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);
     pullObs(gen);pullFc(gen);openSocket(gen);
     WX.timers.push(setInterval(()=>pullObs(gen),60000),setInterval(()=>pullFc(gen),15*60000));paintWxVisible()}
   catch(e){if(gen===WX.gen)setTimeout(()=>{if(gen===WX.gen)startWeather()},60000)}}
 function demoWeather(gen){
-  $('wxStn').textContent='Demo station';const t=Math.floor(Date.now()/1000),ic=['rainy','possibly-rainy-day','partly-cloudy-day','cloudy','clear-day','rainy'];
+  const t=Math.floor(Date.now()/1000),ic=['rainy','possibly-rainy-day','partly-cloudy-day','cloudy','clear-day','rainy'];
   paintObs({air_temperature:7.4,feels_like:5.1,precip_accum_local_day:4.2,precip:.03,wind_avg:3,wind_gust:6,wind_direction:200});
   paintForecast({current_conditions:{icon:'rainy',conditions:'Light Rain'},forecast:{
     daily:Array.from({length:7},(_,i)=>({day_start_local:t+i*86400,air_temp_high:9-i%3,air_temp_low:3+i%2,precip_probability:[80,60,30,10,70,90,40][i],icon:ic[i%6]})),
     hourly:Array.from({length:8},(_,i)=>({time:t+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
-function paintWxVisible(){const w=$('wx');w.className=(S.corner==='right'?'right ':'')+S.size+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off')}
+function paintWxVisible(){$('wx').className=(S.corner==='right'?'right ':'')+S.size+(S.showWind?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');
+  $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
+function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
+  $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
+  $('ckDate').textContent=d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}
+setInterval(tick,1000);tick();
 
 /* ================= Settings ================= */
 const seg=(id,key,after)=>{const el=$(id);el.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===String(S[key]));b.onclick=()=>{S[key]=b.dataset.v;saveS();seg(id,key,after);after&&after()}})};
@@ -475,7 +491,7 @@ function paintSettings(){
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
-  seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);
+  seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','corner',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','showWind',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
 function openSettings(){paintSettings();$('settings').classList.add('show');hideBar()}
@@ -484,11 +500,19 @@ $('oInt').onchange=e=>{S.interval=+e.target.value;saveS();schedule()};
 $('tokSave').onclick=async()=>{const v=$('tokIn').value.trim(),st=$('tokStat');if(!v){st.className='stat bad';st.textContent='Paste a token first.';return}
   st.className='stat';st.textContent='Checking…';try{const s=await findStation(v);store.set(LS.tok,v);if(DEMO){DEMO=false;startShow()}WX.name=s.name;st.className='stat ok';st.textContent='Connected to '+s.name;paintSettings();startWeather()}
   catch(e){st.className='stat bad';st.textContent=e.message==='Failed to fetch'?'No connection to Tempest.':e.message}};
-$('tokCopy').onclick=async()=>{try{await navigator.clipboard.writeText(store.get(LS.tok)||'');toast('Token copied')}catch(e){toast('Copy was blocked by the browser')}};
+const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast('Copy was blocked by the browser')}};
+$('tokCopy').onclick=()=>copy(store.get(LS.tok)||'','Token copied');
+$('dbxCopyKey').onclick=()=>copy(store.get(LS.key)||'','App key copied');
+$('dbxCopyCode').onclick=()=>copy('PF1.'+btoa(JSON.stringify({k:store.get(LS.key),r:store.get(LS.ref)})),'Setup code copied');
+$('setupUse').onclick=async()=>{const st=$('dbxStat'),oldK=store.get(LS.key);let j;
+  try{const v=$('setupIn').value.trim();if(v.slice(0,4)!=='PF1.')throw 0;j=JSON.parse(atob(v.slice(4)));if(!j.k||!j.r)throw 0}catch(e){st.className='stat bad';st.textContent='That is not a Photo Frame setup code.';return}
+  st.className='stat';st.textContent='Connecting…';store.set(LS.key,j.k);store.set(LS.ref,j.r);DBX.access=null;
+  try{await DBX.token(true);$('setupIn').value='';DEMO=false;paintSettings();st.className='stat ok';st.textContent='Dropbox connected.';startAll()}
+  catch(e){store.del(LS.ref);oldK?store.set(LS.key,oldK):store.del(LS.key);st.className='stat bad';st.textContent=e.message==='Failed to fetch'?'No connection to Dropbox.':e.message}};
 $('tokDel').onclick=async()=>{if(await confirmBox('Remove Tempest token?','The weather panel will stop until you enter a token again.','Remove token')){store.del(LS.tok);WX.name='';stopWeather();$('tokStat').textContent='';paintSettings();paintWxVisible()}};
 $('keyIn').oninput=prepAuthLink;$('dbxFin').onclick=finishAuth;
-$('dbxOut').onclick=async()=>{if(await confirmBox('Disconnect Dropbox?','Photos will stop until you sign in again. Nothing in your Dropbox is changed.','Disconnect')){
-  try{await DBX.rpc('auth/token/revoke',null)}catch(e){}store.del(LS.ref);DBX.access=null;$('dbxStat').textContent='';paintSettings();startShow()}};
+$('dbxOut').onclick=async()=>{if(await confirmBox('Disconnect Dropbox?','Photos will stop on this device until you connect again. Other devices stay connected, and nothing in your Dropbox is changed.','Disconnect')){
+  store.del(LS.ref);DBX.access=null;$('dbxStat').textContent='';paintSettings();startShow()}};
 $('folderSave').onclick=()=>{S.folder=normPath($('folderIn').value);saveS();$('folderIn').value=S.folder||'/';$('dbxStat').className='stat ok';$('dbxStat').textContent='Using '+(S.folder||'the whole Dropbox')+'.';startShow()};
 $('demoBtn').onclick=()=>{DEMO=!DEMO;$('settings').classList.remove('show');startAll()};
 /* folder browser */
