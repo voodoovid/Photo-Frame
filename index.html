@@ -209,6 +209,8 @@ html.android #wx{bottom:8px;gap:.3em}html.android #wx:not(.center):not(.right){l
 html.android #wx .bL,html.android #wx .bR{padding:.7em .75em}
 html.android #wx .wc{padding:0 .55em}html.android #wx .wc.hrs{gap:.6em}html.android #wx .hc{column-gap:.2em}html.android #wx .bM{padding:1.15em .1em}
 html.android #wx .wx-top{gap:.45em}html.android #wx .wx-vane{gap:.5em}html.android #wx .vt{min-width:0}
+/* v3.0 Fire / Android: clock box uses the same see-through background as the temp block */
+html.android #clock{background:rgba(6,9,15,.55)}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
@@ -349,7 +351,7 @@ html.android #wx .wx-top{gap:.45em}html.android #wx .wx-vane{gap:.5em}html.andro
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.9';
+const VERSION='3.0';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -644,6 +646,8 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
   /* v2.9 Fire / Android: grow the whole strip proportionally to run all the way across (height capped at 45% of the screen) */
   if(document.documentElement.classList.contains('android')&&!w.classList.contains('off')){const r=w.getBoundingClientRect(),need=Math.max(w.scrollWidth,r.width);
     if(need>0&&r.height>0){const k=Math.min(room*.98/need,innerHeight*.45/r.height);if(k>1.02)w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*k).toFixed(2)+'px'}}
+  /* v3.0 Fire / Android: clock time matches the current-temp size */
+  $('ckTime').style.fontSize=document.documentElement.classList.contains('android')?getComputedStyle($('wxTemp')).fontSize:'';
   fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
