@@ -5,5 +5,6 @@ A full-screen photo slideshow for iPad (landscape) that shows photos from Dropbo
 - Open the page, add it to the Home Screen, then tap the screen and choose the gear to open Settings.
 - The Tempest token and the Dropbox app key / sign-in are entered in Settings and stored only on that device. Nothing private is kept in this repository.
 - Plays videos (MP4, M4V, MOV, WebM) from the same folder: muted by default, each plays to the end (or a set limit) before the next item.
+- New, changed and deleted photos in the Dropbox folder are picked up within seconds (Dropbox change notifications), with a small once-a-minute change check as a backup.
 - Settings → Show all photos opens a grid of every photo and video; tap one to show it now.
 - Settings includes pass/fail connection tests and a demo preview.

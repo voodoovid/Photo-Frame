@@ -344,7 +344,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.7';
+const VERSION='2.8';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -379,7 +379,7 @@ const DBX={access:null,exp:0,
     if(r.status===429&&retry){await sleep((+r.headers.get('Retry-After')||2)*1000);return this.call(url,opts,false)}
     return r},
   async rpc(path,body){const r=await this.call('https://api.dropboxapi.com/2/'+path,{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!r.ok){let t='';try{t=await r.text()}catch(e){}throw new Error(dbxErr(r.status,t))}return r.json()},
+    if(!r.ok){let t='';try{t=await r.text()}catch(e){}const er=new Error(dbxErr(r.status,t));er.raw=t;throw er}return r.json()},
   async content(path,arg){const r=await this.call('https://content.dropboxapi.com/2/'+path,{headers:{'Dropbox-API-Arg':JSON.stringify(arg)}});
     if(!r.ok)throw new Error('Dropbox '+r.status);return r.blob()}
 };
@@ -408,7 +408,7 @@ async function finishAuth(){
   catch(e){st.className='stat bad';st.textContent=e.message}}
 
 /* ================= Slideshow ================= */
-const show={photos:[],bag:[],hist:[],pos:-1,seq:0,timer:null,paused:false,cur:0,gen:0,cache:new Map(),fails:0,listing:false,vtok:0};
+const show={photos:[],bag:[],hist:[],pos:-1,seq:0,timer:null,paused:false,cur:0,gen:0,cache:new Map(),fails:0,listing:false,vtok:0,cursor:null,syncing:false,watching:-1};
 const layers=[$('L0'),$('L1')];
 async function listPhotos(gen){
   show.listing=true;let first=true;
@@ -418,7 +418,7 @@ async function listPhotos(gen){
       show.photos.push(...add);if(S.shuffle)add.forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p));
       if(first&&show.photos.length&&S.shuffle){first=false;begin()}
       if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
-    if(gen!==show.gen)return;show.photos.sort((a,b)=>a.path<b.path?-1:1);
+    if(gen!==show.gen)return;show.cursor=j.cursor;watchFolder(gen);show.photos.sort((a,b)=>a.path<b.path?-1:1);
     if(!show.photos.length)message('No photos found','That Dropbox folder has no photos or videos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
     else if(show.pos<0)begin()}
   catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Setup',openSetup,false,'Open Setup']])}
@@ -483,18 +483,51 @@ function schedule(){clearTimeout(show.timer);if(show.paused)return;
     let last=-1,still=0;const chk=()=>{if(v.currentTime===last){if((still+=5)>=30)return display(1)}else{still=0;last=v.currentTime}show.timer=setTimeout(chk,5000)};show.timer=setTimeout(chk,5000);return}
   show.timer=setTimeout(()=>display(1),Math.max(3,+S.interval||20)*1000)}
 function begin(){if(show.pos>=0)return;hideMessage();display(1)}
-function resetShow(){show.gen++;show.vtok++;clearTimeout(show.timer);layers.forEach(l=>{const v=l.querySelector('video');v.onended=v.ontimeupdate=null;v.pause()});show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0}
+function resetShow(){show.gen++;show.vtok++;clearTimeout(show.timer);layers.forEach(l=>{const v=l.querySelector('video');v.onended=v.ontimeupdate=null;v.pause()});show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0;show.cursor=null;show.syncing=false}
 function startShow(){
   resetShow();document.body.classList.toggle('demo',DEMO);
   if(DEMO){show.photos=Array.from({length:8},(_,i)=>({id:'demo'+i,name:'Sample '+(i+1),demo:true,n:i}));hideMessage();begin();return}
   if(!DBX.connected()){layers.forEach(l=>l.classList.remove('on'));
     message('Welcome to Photo Frame','Connect Dropbox and add your Tempest token in Setup to start the slideshow.',[['Open Setup',openSetup,true,'Open Setup to connect Dropbox and Tempest'],['Preview demo',()=>{DEMO=true;startAll()},false,'See how it looks with sample photos and made-up weather']]);return}
   message('Loading photos…','',[]);listPhotos(show.gen)}
-setInterval(()=>{if(!DEMO&&DBX.connected()&&show.pos>=0&&!show.listing){ /* pick up newly added photos every 30 min */
-  const gen=show.gen;(async()=>{try{const all=[];let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
+/* ================= Live folder sync =================
+   Main: Dropbox's long-poll tells us within seconds when anything in the folder changes.
+   Backup: a small "what changed since last time" check every minute, in case the long-poll drops.
+   Both only fetch the changes (via the saved cursor), never the whole folder again. */
+function dropItems(test){const gone=x=>test(x);const cur=show.hist[show.pos];
+  show.photos=show.photos.filter(x=>!gone(x));show.bag=show.bag.filter(x=>!gone(x));
+  show.hist=show.hist.filter((x,i)=>i<=show.pos||!gone(x)); /* keep what's on screen and the history behind it */
+  if(cur&&gone(cur)&&show.hist.length===show.pos+1)ahead()}
+async function syncChanges(gen){
+  if(show.syncing||!show.cursor||gen!==show.gen)return;show.syncing=true;
+  try{let j,added=0,removed=0;
+    do{j=await DBX.rpc('files/list_folder/continue',{cursor:show.cursor});if(gen!==show.gen)return;
+      for(const e of j.entries){const pl=(e.path_lower||'');
+        if(e['.tag']==='deleted'){const n=show.photos.length;dropItems(x=>x.path===pl||x.path.startsWith(pl+'/'));removed+=n-show.photos.length}
+        else if(e['.tag']==='file'){const old=show.photos.find(x=>x.id===e.id);
+          if(old){if(old.path!==pl){old.path=pl;old.name=e.name}if(!isMedia(e)){dropItems(x=>x.id===e.id);removed++}else{show.cache.delete(e.id)}}
+          else if(isMedia(e)){ /* the cursor already covers only this folder (and subfolders if on) */const p=toItem(e);show.photos.push(p);added++;
+            if(S.shuffle)show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p)}}}
+      show.cursor=j.cursor}while(j.has_more);
+    if(added){show.photos.sort((a,b)=>a.path<b.path?-1:1);if(show.pos<0)begin()}
+    if(added||removed)console.log('Photo Frame sync: +'+added+' −'+removed)}
+  catch(e){if(gen===show.gen&&/reset/.test(e.raw||'')){show.cursor=null;fullRefresh(gen)}}
+  finally{show.syncing=false}}
+async function watchFolder(gen){ /* one long-poll loop per slideshow start */
+  if(show.watching===gen)return;show.watching=gen;let wait=0;
+  while(gen===show.gen&&show.cursor&&!DEMO){
+    if(wait){await sleep(wait*1000);wait=0;continue}
+    try{const r=await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cursor:show.cursor,timeout:300})});
+      if(gen!==show.gen)return;if(!r.ok){if(r.status===409||r.status===400){await syncChanges(gen)}wait=30;continue}
+      const j=await r.json();if(j.changes)await syncChanges(gen);if(j.backoff)wait=j.backoff}
+    catch(e){wait=30}}}
+async function fullRefresh(gen){ /* only used if Dropbox says the saved cursor is no longer valid */
+  try{const all=[];let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
     for(;;){all.push(...j.entries.filter(isMedia).map(toItem));if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
-    if(gen!==show.gen||!all.length)return;const old=new Set(show.photos.map(p=>p.id));all.sort((a,b)=>a.path<b.path?-1:1);show.photos=all;
-    const ids=new Set(all.map(p=>p.id));show.bag=show.bag.filter(p=>ids.has(p.id));all.filter(p=>!old.has(p.id)).forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p))}catch(e){}})()}},30*60*1000);
+    if(gen!==show.gen)return;show.cursor=j.cursor;const ids=new Set(all.map(p=>p.id)),old=new Set(show.photos.map(p=>p.id));
+    dropItems(x=>!ids.has(x.id));all.sort((a,b)=>a.path<b.path?-1:1);show.photos=all;
+    all.filter(p=>!old.has(p.id)).forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p));watchFolder(gen)}catch(e){}}
+setInterval(()=>{if(!DEMO&&DBX.connected()&&!show.listing&&document.visibilityState==='visible')syncChanges(show.gen)},60*1000);
 function demoPhoto(p){return new Promise(res=>{const portrait=p.n%3===2,c=document.createElement('canvas');c.width=portrait?1000:1600;c.height=portrait?1500:1000;const x=c.getContext('2d');
   const h=(p.n*47+200)%360,g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,`hsl(${h} 65% 55%)`);g.addColorStop(1,`hsl(${(h+70)%360} 70% 22%)`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
   for(let i=0;i<7;i++){x.fillStyle=`hsla(${(h+i*25)%360} 80% 70% / .16)`;x.beginPath();x.arc(c.width*((i*37%100)/100),c.height*((i*59%100)/100),160+i*45,0,7);x.fill()}
@@ -729,7 +762,7 @@ $('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
 document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!document.querySelector('.veil.show')&&e.movementX+e.movementY!==0)showBar()});
 document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))return;if(e.key==='ArrowRight')display(1);else if(e.key==='ArrowLeft')display(-1);else if(e.key===' ')$('bPlay').onclick()});
 let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullObs(WX.gen);pullFc(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}if(show.pos>=0)schedule()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullObs(WX.gen);pullFc(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}if(show.pos>=0)schedule();if(!DEMO&&DBX.connected())syncChanges(show.gen)}});
 document.addEventListener('pointerdown',()=>{if(!lock||lock.released)keepAwake();
   {const v=curVideo();if(v&&S.vidSound&&v.muted)v.muted=false} /* a tap lets the tablet play video sound */
   if(document.documentElement.classList.contains('android')&&!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches&&document.documentElement.requestFullscreen)
