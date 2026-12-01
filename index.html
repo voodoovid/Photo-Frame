@@ -27,8 +27,9 @@ button,input,select{font:inherit;color:inherit}
 .layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;background:transparent}
 .layer.vid video{display:block}.layer.vid img{display:none}.layer.vid .bg{background-color:#000}
-body.fill .layer img,body.fill .layer video{object-fit:cover}
-body.fill .layer .bg{display:none}
+/* v3.1 Fill screen applies to landscape photos/videos only; portrait ones stay whole over the blurred backdrop */
+body.fill .layer:not(.port) img,body.fill .layer:not(.port) video{object-fit:cover}
+body.fill .layer:not(.port) .bg{display:none}
 
 /* ---------- top bar (appears on tap, sits below the status bar) ---------- */
 #bar{position:fixed;left:0;right:0;top:0;padding:calc(var(--sat) + 12px) calc(var(--sar) + 16px) 26px calc(var(--sal) + 16px);display:flex;align-items:center;gap:10px;
@@ -250,7 +251,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
       <h3>Slideshow</h3>
       <div class="fld"><label for="oInt">Seconds per photo</label><select id="oInt"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option>120</option><option>300</option></select></div>
       <div class="fld"><label>Shuffle</label><div><button class="sw" id="oShuf" data-hint="Show photos in random order"></button></div></div>
-      <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Fill the screen, cropping the edges">Fill screen</button></div></div>
+      <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Landscape photos fill the screen (edges cropped); portrait photos stay whole">Fill screen</button></div></div>
       <div class="fld"><label>All photos</label><div><button class="btn" id="galOpen" data-hint="See every photo and video in the slideshow and tap one to show it now">Show all photos</button></div></div>
       <div class="fld"><label>Include videos</label><div><button class="sw" id="oVid" data-hint="Play videos from your Dropbox folder along with the photos"></button></div></div>
       <div class="fld"><label>Video sound</label><div><button class="sw" id="oVSnd" data-hint="Play videos with sound. If the tablet blocks it, tap the screen once to turn sound on"></button></div></div>
@@ -351,7 +352,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.0';
+const VERSION='3.1';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -443,7 +444,7 @@ function curVideo(){const L=layers[show.cur],p=show.hist[show.pos];return p&&p.v
 function playVideo(v){ /* resolves once the video is really playing; tries sound first if wanted, then falls back to muted */
   const go=async()=>{v.muted=!S.vidSound;try{await v.play()}catch(e){if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;await v.play()}else throw e}};
   return Promise.race([go(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Video took too long to start')),25000))])}
-const freeUrl=u=>{if(typeof u==='string')URL.revokeObjectURL(u)};
+const freeUrl=u=>{if(typeof u==='string'){URL.revokeObjectURL(u);PORT.delete(u)}};
 function load(p){ /* photos: a promise for an object URL; videos: {video,url} with a Dropbox streaming link. Cached so the next item is always ready */
   const c=show.cache.get(p.id);
   if(c&&!(p.video&&Date.now()-c.t>3*3600e3))return c; /* Dropbox video links last 4 hours */
@@ -455,11 +456,12 @@ function load(p){ /* photos: a promise for an object URL; videos: {video,url} wi
       if(S.quality==='full'&&web)blob=await DBX.content('files/download',{path:p.id}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w2048h1536',mode:'fitone_bestfit'}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/download',{path:p.id})}
-    const url=URL.createObjectURL(blob);const im=new Image();im.src=url;await im.decode();return url})();
+    const url=URL.createObjectURL(blob);const im=new Image();im.src=url;await im.decode();if(im.naturalHeight>im.naturalWidth)PORT.add(url);return url})();
   job.t=Date.now();show.cache.set(p.id,job);job.catch(()=>show.cache.delete(p.id));
   if(show.cache.size>8){const keep=new Set([show.hist[show.pos],show.hist[show.pos+1],show.hist[show.pos-1]].filter(Boolean).map(x=>x.id));
     for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(freeUrl).catch(()=>{})}}}
   return job}
+const PORT=new Set(); /* object URLs of portrait photos */
 async function display(dir){
   const gen=show.gen;clearTimeout(show.timer);
   if(dir<0){if(show.pos<=0){schedule();return}show.pos--}else{ahead();if(show.pos+1>=show.hist.length){schedule();return}show.pos++}
@@ -472,8 +474,8 @@ async function display(dir){
       if(show.paused)v.pause();
       const tok=show.vtok,cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
       v.onended=done;v.ontimeupdate=()=>{if(cap()&&v.currentTime>=cap())done()};
-      nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.add('vid')}
-    else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
+      nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.toggle('port',v.videoHeight>v.videoWidth);nxt.classList.add('vid')}
+    else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.classList.toggle('port',PORT.has(url));nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
     const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.fails=0;hideMessage();
     setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);ahead()}
   catch(e){if(gen!==show.gen)return;
