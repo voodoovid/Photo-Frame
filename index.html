@@ -25,7 +25,9 @@ button,input,select{font:inherit;color:inherit}
 .layer.on{opacity:1}
 .layer .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(34px) brightness(.5) saturate(1.15)}
 .layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-body.fill .layer img{object-fit:cover}
+.layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;background:transparent}
+.layer.vid video{display:block}.layer.vid img{display:none}.layer.vid .bg{background-color:#000}
+body.fill .layer img,body.fill .layer video{object-fit:cover}
 body.fill .layer .bg{display:none}
 
 /* ---------- top bar (appears on tap, sits below the status bar) ---------- */
@@ -130,6 +132,14 @@ select option{color:#000}
 .test.pass{border-left-color:var(--green);background:rgba(62,207,115,.16)}
 .test.fail{border-left-color:var(--red);background:rgba(255,90,82,.18)}
 .test b{flex:none;width:44px}.test span{font-weight:500}
+#gal .pop{width:min(980px,100%);height:100%}
+#galGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:12px 0}
+.gt{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.07);border:2px solid transparent;padding:0;cursor:pointer}
+.gt.now{border-color:var(--yellow)}
+.gt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}.gt img.ok{opacity:1}
+.gt .nm{position:absolute;left:6px;right:6px;bottom:6px;font-size:11px;line-height:1.25;text-align:left;text-shadow:0 1px 3px #000;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.85}
+.gt .pl{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.gt .pl svg{width:12px;height:12px;fill:#fff}
 #fbList{display:grid;gap:6px;margin:10px 0;max-height:46vh;overflow-y:auto}
 #fbList button{height:44px;text-align:left;justify-content:flex-start}
 #confirm .pop{width:min(420px,100%)}#confirm .body{padding:20px}
@@ -198,7 +208,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 </style>
 </head>
 <body>
-<div id="stage"><div class="layer" id="L0"><div class="bg"></div><img alt=""></div><div class="layer" id="L1"><div class="bg"></div><img alt=""></div></div>
+<div id="stage"><div class="layer" id="L0"><div class="bg"></div><img alt=""><video muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div><div class="layer" id="L1"><div class="bg"></div><img alt=""><video muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div></div>
 
 <div id="msg"><div class="card"><h2 id="msgT">Photo Frame</h2><p id="msgP"></p><div class="row" id="msgB"></div></div></div>
 
@@ -207,7 +217,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
   <span id="demoTag">DEMO</span>
   <button class="ib" id="bPrev" data-hint="Previous photo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="ib" id="bPlay" data-hint="Pause or resume the slideshow"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5v14M16 5v14"/></svg></button>
-  <button class="ib" id="bNext" data-hint="Next photo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button class="ib" id="bNext" data-hint="Next photo or video"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button class="ib" id="bWx" data-hint="Show or hide the weather"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18z"/></svg></button>
   <button class="ib" id="bSet" data-hint="Settings: Tempest token, Dropbox sign-in, slideshow options"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
@@ -234,6 +244,10 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
       <div class="fld"><label for="oInt">Seconds per photo</label><select id="oInt"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option>120</option><option>300</option></select></div>
       <div class="fld"><label>Shuffle</label><div><button class="sw" id="oShuf" data-hint="Show photos in random order"></button></div></div>
       <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Fill the screen, cropping the edges">Fill screen</button></div></div>
+      <div class="fld"><label>All photos</label><div><button class="btn" id="galOpen" data-hint="See every photo and video in the slideshow and tap one to show it now">Show all photos</button></div></div>
+      <div class="fld"><label>Include videos</label><div><button class="sw" id="oVid" data-hint="Play videos from your Dropbox folder along with the photos"></button></div></div>
+      <div class="fld"><label>Video sound</label><div><button class="sw" id="oVSnd" data-hint="Play videos with sound. If the tablet blocks it, tap the screen once to turn sound on"></button></div></div>
+      <div class="fld"><label>Longest video</label><div class="seg" id="oVMax"><button data-v="0" data-hint="Play each video to the end">Full</button><button data-v="30" data-hint="Move on after 30 seconds of a video">30 s</button><button data-v="60" data-hint="Move on after 1 minute of a video">1 min</button><button data-v="120" data-hint="Move on after 2 minutes of a video">2 min</button></div></div>
       <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
     </section>
     <section>
@@ -310,6 +324,9 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 </div></div>
 
 <!-- Folder browser (floating pop-up) -->
+<div class="veil" id="gal"><div class="pop">
+  <header><h2>All photos</h2><span class="st" id="galCount" style="font-size:14px"></span><button class="btn pri" id="galClose" data-hint="Close and go back to Settings">Done</button></header>
+  <div class="body"><div id="galGrid"></div></div></div></div>
 <div class="veil" id="fb"><div class="pop" style="width:min(520px,100%)">
   <header><h2>Choose folder</h2><button class="btn" id="fbClose" data-hint="Close without changing the folder">Cancel</button></header>
   <div class="body"><p id="fbPath" class="st" style="font-weight:700;font-size:15px;margin-top:14px"></p><div id="fbList"></div>
@@ -327,11 +344,11 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.6';
+const VERSION='2.7';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left'},JSON.parse(store.get(LS.set)||'{}'));
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0'},JSON.parse(store.get(LS.set)||'{}'));
 const saveS=()=>store.set(LS.set,JSON.stringify(S));
 let DEMO=new URLSearchParams(location.search).has('demo');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -368,7 +385,9 @@ const DBX={access:null,exp:0,
 };
 function dbxErr(status,text){if(/not_found/.test(text))return'Folder not found in Dropbox';if(/missing_scope|not permitted/.test(text))return'Dropbox app is missing a permission (files.metadata.read / files.content.read)';return'Dropbox error '+status}
 const normPath=p=>{p=(p||'').trim().replace(/\/+$/,'');if(p&&p[0]!=='/')p='/'+p;return p};
-const IMG_RE=/\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i;
+const IMG_RE=/\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i,VID_RE=/\.(mp4|m4v|mov|webm)$/i;
+const isMedia=e=>e['.tag']==='file'&&(IMG_RE.test(e.name)||(S.videos&&VID_RE.test(e.name)));
+const toItem=e=>({id:e.id,name:e.name,path:e.path_lower,size:e.size,video:VID_RE.test(e.name)});
 /* PKCE sign-in with no redirect: Dropbox shows a code, the user pastes it here. */
 const b64url=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function prepAuthLink(){
@@ -389,18 +408,18 @@ async function finishAuth(){
   catch(e){st.className='stat bad';st.textContent=e.message}}
 
 /* ================= Slideshow ================= */
-const show={photos:[],bag:[],hist:[],pos:-1,seq:0,timer:null,paused:false,cur:0,gen:0,cache:new Map(),fails:0,listing:false};
+const show={photos:[],bag:[],hist:[],pos:-1,seq:0,timer:null,paused:false,cur:0,gen:0,cache:new Map(),fails:0,listing:false,vtok:0};
 const layers=[$('L0'),$('L1')];
 async function listPhotos(gen){
   show.listing=true;let first=true;
   try{let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
     for(;;){if(gen!==show.gen)return;
-      const add=j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name)).map(e=>({id:e.id,name:e.name,path:e.path_lower,size:e.size}));
+      const add=j.entries.filter(isMedia).map(toItem);
       show.photos.push(...add);if(S.shuffle)add.forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p));
       if(first&&show.photos.length&&S.shuffle){first=false;begin()}
       if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
     if(gen!==show.gen)return;show.photos.sort((a,b)=>a.path<b.path?-1:1);
-    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
+    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos or videos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
     else if(show.pos<0)begin()}
   catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Setup',openSetup,false,'Open Setup']])}
   finally{if(gen===show.gen)show.listing=false}}
@@ -410,34 +429,61 @@ function pick(){
       const last=show.hist[show.hist.length-1];if(show.bag.length>1&&last&&show.bag[show.bag.length-1].id===last.id)show.bag.unshift(show.bag.pop())}
     return show.bag.pop()}
   return show.photos[show.seq++%show.photos.length]}
-function ahead(){while(show.hist.length<show.pos+2){const p=pick();if(!p)break;show.hist.push(p)}const n=show.hist[show.pos+1];if(n)load(n).catch(()=>{})}
-function load(p){ /* returns a promise for an object URL; cached so the next photo is always ready */
-  if(show.cache.has(p.id))return show.cache.get(p.id);
+function ahead(){while(show.hist.length<show.pos+2){const p=pick();if(!p)break;show.hist.push(p)}const n=show.hist[show.pos+1];if(!n)return;
+  const gen=show.gen,pos=show.pos;load(n).then(r=>{ /* start buffering the next video in the hidden layer once the cross-fade is done */
+    if(!r||!r.video)return;setTimeout(()=>{if(gen!==show.gen||pos!==show.pos)return;const v=layers[1-show.cur].querySelector('video');if(v.src!==r.url){v.src=r.url;v.load()}},1700)}).catch(()=>{})}
+function curVideo(){const L=layers[show.cur],p=show.hist[show.pos];return p&&p.video&&L.classList.contains('vid')?L.querySelector('video'):null}
+function playVideo(v){ /* resolves once the video is really playing; tries sound first if wanted, then falls back to muted */
+  const go=async()=>{v.muted=!S.vidSound;try{await v.play()}catch(e){if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;await v.play()}else throw e}};
+  return Promise.race([go(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Video took too long to start')),25000))])}
+const freeUrl=u=>{if(typeof u==='string')URL.revokeObjectURL(u)};
+function load(p){ /* photos: a promise for an object URL; videos: {video,url} with a Dropbox streaming link. Cached so the next item is always ready */
+  const c=show.cache.get(p.id);
+  if(c&&!(p.video&&Date.now()-c.t>3*3600e3))return c; /* Dropbox video links last 4 hours */
+  if(c)show.cache.delete(p.id);
   const job=(async()=>{let blob;
+    if(p.video){const j=await DBX.rpc('files/get_temporary_link',{path:p.id});return{video:true,url:j.link}}
     if(p.demo)blob=await demoPhoto(p);
     else{const web=/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(p.name);
       if(S.quality==='full'&&web)blob=await DBX.content('files/download',{path:p.id}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w2048h1536',mode:'fitone_bestfit'}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/download',{path:p.id})}
     const url=URL.createObjectURL(blob);const im=new Image();im.src=url;await im.decode();return url})();
-  show.cache.set(p.id,job);job.catch(()=>show.cache.delete(p.id));
+  job.t=Date.now();show.cache.set(p.id,job);job.catch(()=>show.cache.delete(p.id));
   if(show.cache.size>8){const keep=new Set([show.hist[show.pos],show.hist[show.pos+1],show.hist[show.pos-1]].filter(Boolean).map(x=>x.id));
-    for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}}}
+    for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(freeUrl).catch(()=>{})}}}
   return job}
 async function display(dir){
   const gen=show.gen;clearTimeout(show.timer);
   if(dir<0){if(show.pos<=0){schedule();return}show.pos--}else{ahead();if(show.pos+1>=show.hist.length){schedule();return}show.pos++}
   const p=show.hist[show.pos];
   try{const url=await load(p);if(gen!==show.gen)return;
-    const nxt=layers[1-show.cur];nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")';
-    nxt.classList.add('on');layers[show.cur].classList.remove('on');show.cur=1-show.cur;show.fails=0;hideMessage();ahead()}
-  catch(e){if(gen!==show.gen)return;show.fails++;
+    const nxt=layers[1-show.cur],v=nxt.querySelector('video');show.vtok++;
+    if(url&&url.video){
+      if(v.src!==url.url)v.src=url.url;try{v.currentTime=0}catch(e){}
+      await playVideo(v);if(gen!==show.gen||show.hist[show.pos]!==p){v.pause();return}
+      if(show.paused)v.pause();
+      const tok=show.vtok,cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
+      v.onended=done;v.ontimeupdate=()=>{if(cap()&&v.currentTime>=cap())done()};
+      nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.add('vid')}
+    else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
+    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.fails=0;hideMessage();
+    setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);ahead()}
+  catch(e){if(gen!==show.gen)return;
+    if(p&&p.video){const v=layers[1-show.cur].querySelector('video');v.pause(); /* this video can't play here: drop it for the rest of the session */
+      show.photos=show.photos.filter(x=>x.id!==p.id);show.bag=show.bag.filter(x=>x.id!==p.id);show.cache.delete(p.id);if(!e||e.name!=='NotAllowedError')show.fails--}
+    show.fails++;
     if(show.fails>=6){message('Photos aren’t loading','Check the internet connection, then try again.',[['Try again',()=>{show.fails=0;hideMessage();display(1)},true,'Try loading photos again']]);return}
     show.hist.splice(show.pos,1);show.pos--;return display(1)}
   schedule()}
-function schedule(){clearTimeout(show.timer);if(!show.paused)show.timer=setTimeout(()=>display(1),Math.max(3,+S.interval||20)*1000)}
+function schedule(){clearTimeout(show.timer);if(show.paused)return;
+  const v=curVideo();if(v){ /* videos move on when they end; this only skips one that has stalled for 30 s */
+    if(v.ended){show.timer=setTimeout(()=>display(1),300);return}
+    if(v.paused)v.play().catch(()=>{});
+    let last=-1,still=0;const chk=()=>{if(v.currentTime===last){if((still+=5)>=30)return display(1)}else{still=0;last=v.currentTime}show.timer=setTimeout(chk,5000)};show.timer=setTimeout(chk,5000);return}
+  show.timer=setTimeout(()=>display(1),Math.max(3,+S.interval||20)*1000)}
 function begin(){if(show.pos>=0)return;hideMessage();display(1)}
-function resetShow(){show.gen++;clearTimeout(show.timer);show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0}
+function resetShow(){show.gen++;show.vtok++;clearTimeout(show.timer);layers.forEach(l=>{const v=l.querySelector('video');v.onended=v.ontimeupdate=null;v.pause()});show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0}
 function startShow(){
   resetShow();document.body.classList.toggle('demo',DEMO);
   if(DEMO){show.photos=Array.from({length:8},(_,i)=>({id:'demo'+i,name:'Sample '+(i+1),demo:true,n:i}));hideMessage();begin();return}
@@ -446,7 +492,7 @@ function startShow(){
   message('Loading photos…','',[]);listPhotos(show.gen)}
 setInterval(()=>{if(!DEMO&&DBX.connected()&&show.pos>=0&&!show.listing){ /* pick up newly added photos every 30 min */
   const gen=show.gen;(async()=>{try{const all=[];let j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:1000});
-    for(;;){all.push(...j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name)).map(e=>({id:e.id,name:e.name,path:e.path_lower})));if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
+    for(;;){all.push(...j.entries.filter(isMedia).map(toItem));if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
     if(gen!==show.gen||!all.length)return;const old=new Set(show.photos.map(p=>p.id));all.sort((a,b)=>a.path<b.path?-1:1);show.photos=all;
     const ids=new Set(all.map(p=>p.id));show.bag=show.bag.filter(p=>ids.has(p.id));all.filter(p=>!old.has(p.id)).forEach(p=>show.bag.splice(Math.floor(Math.random()*(show.bag.length+1)),0,p))}catch(e){}})()}},30*60*1000);
 function demoPhoto(p){return new Promise(res=>{const portrait=p.n%3===2,c=document.createElement('canvas');c.width=portrait?1000:1600;c.height=portrait?1500:1000;const x=c.getContext('2d');
@@ -577,6 +623,7 @@ function paintSettings(){
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
+  sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','wxPos',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
@@ -619,6 +666,32 @@ async function fbLoad(p){fbPath=p;$('fbPath').textContent=p||'/ (whole Dropbox)'
     if(fbPath!==p)return;L.innerHTML=dirs.length?'':'<p>No folders inside this one.</p>';dirs.sort((a,b)=>a.name.localeCompare(b.name)).forEach(d=>{const b=document.createElement('button');b.className='btn';b.textContent='📁  '+d.name;b.dataset.hint='Open '+d.name;b.onclick=()=>fbLoad(d.path_display);L.appendChild(b)})}
   catch(e){L.innerHTML='';const x=document.createElement('p');x.className='bad';x.textContent=e.message;L.appendChild(x)}}
 $('fbOpen').onclick=()=>{$('fb').classList.add('show');fbLoad(normPath($('folderIn').value))};
+/* ---- All photos pop-up: every item in the slideshow, thumbnails load as they scroll into view ---- */
+const gal={thumbs:new Map(),q:[],busy:0,obs:null};
+function galThumb(p){if(gal.thumbs.has(p.id))return gal.thumbs.get(p.id);
+  const job=new Promise((res,rej)=>{gal.q.push(async()=>{try{let b;
+      if(p.demo)b=await demoPhoto(p);
+      else b=await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w256h256',mode:'fitone_bestfit'});
+      res(URL.createObjectURL(b))}catch(e){rej(e)}});galPump()});
+  job.catch(()=>{});gal.thumbs.set(p.id,job);return job}
+function galPump(){while(gal.busy<4&&gal.q.length){gal.busy++;gal.q.shift()().finally(()=>{gal.busy--;galPump()})}}
+function openGallery(){
+  const G=$('galGrid'),items=show.photos.slice().sort((a,b)=>(a.path||a.name).localeCompare(b.path||b.name,undefined,{numeric:true})),cur=show.hist[show.pos];G.innerHTML='';gal.q.length=0;
+  const v=items.filter(p=>p.video).length;$('galCount').textContent=items.length?(items.length-v)+(items.length-v===1?' photo':' photos')+(v?' · '+v+(v===1?' video':' videos'):''):'';
+  if(!items.length){G.innerHTML='<p>No photos loaded yet.</p>'}
+  if(gal.obs)gal.obs.disconnect();
+  gal.obs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;gal.obs.unobserve(e.target);const t=e.target,im=t.querySelector('img');
+    galThumb(t._p).then(u=>{im.src=u;im.onload=()=>im.classList.add('ok')}).catch(()=>{})}),{root:G.parentElement,rootMargin:'400px'});
+  items.forEach(p=>{const b=document.createElement('button');b.className='gt'+(cur&&cur.id===p.id?' now':'');b._p=p;b.dataset.hint='Show '+p.name+' now';
+    b.innerHTML='<img alt=""><span class="nm"></span>'+(p.video?'<span class="pl"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span>':'');
+    b.querySelector('.nm').textContent=p.name;b.onclick=()=>jumpTo(p);G.appendChild(b);gal.obs.observe(b)});
+  $('gal').classList.add('show');
+  const n=G.querySelector('.now');if(n)requestAnimationFrame(()=>n.scrollIntoView({block:'center'}))}
+function jumpTo(p){ /* show this item next, then carry on with the normal (shuffled or in-order) sequence */
+  show.hist.length=show.pos+1;show.hist.push(p);show.bag=show.bag.filter(x=>x.id!==p.id);
+  $('gal').classList.remove('show');$('sDone').onclick();display(1)}
+$('galOpen').onclick=openGallery;
+$('galClose').onclick=()=>{$('gal').classList.remove('show');gal.q.length=0};
 $('fbClose').onclick=()=>$('fb').classList.remove('show');
 $('fbUp').onclick=()=>fbLoad(fbPath.split('/').slice(0,-1).join('/'));
 $('fbUse').onclick=()=>{$('folderIn').value=fbPath||'/';$('fb').classList.remove('show');$('folderSave').onclick()};
@@ -633,7 +706,8 @@ $('tRun').onclick=async()=>{
       const t=setTimeout(()=>{ws.close();rej(new Error('No wind reading within 15 seconds'))},15000);ws.onopen=()=>ws.send(JSON.stringify({type:'listen_rapid_start',device_id:st.device,id:'pf-test'}));
       ws.onerror=()=>{clearTimeout(t);rej(new Error('Live feed would not connect'))};ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='rapid_wind'){clearTimeout(t);ws.close();res((m.ob[1]*3.6).toFixed(1)+' km/h from '+card(m.ob[2]))}}})],
     ['Dropbox sign-in',async()=>{if(!DBX.connected())throw new Error('Not connected yet');await DBX.token(true);return'Signed in'}],
-    ['Dropbox photo folder',async()=>{if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});files=j.entries.filter(e=>e['.tag']==='file'&&IMG_RE.test(e.name));if(!files.length)throw new Error('No photos found in '+(S.folder||'/'));return files.length+(j.has_more?'+':'')+' photos found'}],
+    ['Dropbox photo folder',async()=>{if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});const all=j.entries.filter(isMedia),vids=all.filter(e=>VID_RE.test(e.name)).length;files=all.filter(e=>IMG_RE.test(e.name));if(!all.length)throw new Error('No photos or videos found in '+(S.folder||'/'));const m=j.has_more?'+':'';return files.length+m+' photos'+(S.videos?', '+vids+m+' videos':'')+' found'}],
+    ['Dropbox video link',async()=>{if(!S.videos)return'Videos are turned off';if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});const f=j.entries.find(e=>e['.tag']==='file'&&VID_RE.test(e.name));if(!f)return'No videos in the first 500 files';const r=await load({id:f.id,name:f.name,video:true});return r&&r.url?'Video ready to stream':''}],
     ['Dropbox photo download',async()=>{if(!files||!files.length)throw new Error('Needs a folder with photos');const u=await load({id:files[0].id,name:files[0].name});return u?'First photo loaded':''}]];
   const rows=steps.map(([n])=>{const d=document.createElement('div');d.className='test';d.innerHTML='<b>…</b><span></span>';d.lastChild.textContent=n;box.appendChild(d);return d});
   for(let i=0;i<steps.length;i++){const d=rows[i];try{const r=await steps[i][1]();d.className='test pass';d.firstChild.textContent='PASS';d.lastChild.textContent=steps[i][0]+' — '+r}
@@ -645,7 +719,7 @@ function showBar(){$('bar').classList.add('show');clearTimeout(barT);barT=setTim
 const playIcon=()=>$('icoPlay').innerHTML=show.paused?'<path d="M8 5l11 7-11 7z"/>':'<path d="M8 5v14M16 5v14"/>';
 $('bSet').onclick=openSettings;
 $('bPrev').onclick=()=>{showBar();display(-1)};$('bNext').onclick=()=>{showBar();display(1)};
-$('bPlay').onclick=()=>{show.paused=!show.paused;playIcon();toast(show.paused?'Paused':'Playing');showBar();schedule()};
+$('bPlay').onclick=()=>{show.paused=!show.paused;playIcon();toast(show.paused?'Paused':'Playing');showBar();const v=curVideo();if(v&&show.paused)v.pause();schedule()};
 $('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
 (function(){let sx=0,sy=0,st=0;const stage=$('stage');
   const down=e=>{sx=e.clientX;sy=e.clientY;st=Date.now()};
@@ -657,6 +731,7 @@ document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))
 let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullObs(WX.gen);pullFc(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}if(show.pos>=0)schedule()}});
 document.addEventListener('pointerdown',()=>{if(!lock||lock.released)keepAwake();
+  {const v=curVideo();if(v&&S.vidSound&&v.muted)v.muted=false} /* a tap lets the tablet play video sound */
   if(document.documentElement.classList.contains('android')&&!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches&&document.documentElement.requestFullscreen)
     document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})});
 
