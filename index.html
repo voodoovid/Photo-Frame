@@ -212,6 +212,8 @@ html.android #wx .wc{padding:0 .55em}html.android #wx .wc.hrs{gap:.6em}html.andr
 html.android #wx .wx-top{gap:.45em}html.android #wx .wx-vane{gap:.5em}html.android #wx .vt{min-width:0}
 /* v3.0 Fire / Android: clock box uses the same see-through background as the temp block */
 html.android #clock{background:rgba(6,9,15,.55)}
+/* v3.2 Fire / Android: smaller AM/PM beside the large time */
+html.android #ckTime small{font-size:.2em;margin-left:.2em}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
@@ -352,7 +354,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.1';
+const VERSION='3.2';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
