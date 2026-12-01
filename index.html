@@ -166,7 +166,7 @@ html.android .pop{background:rgba(20,25,35,.97)}
 /* ---- v2.0 bottom strip: taller current-weather and wind blocks at each end, middle info strip between ---- */
 #wx{display:flex;align-items:flex-end;gap:.45em;padding:0;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
-#wx .blk{display:flex;align-items:stretch;background:rgba(10,14,22,.22);border:1px solid rgba(255,255,255,.1);border-radius:1.5em;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+#wx .blk{display:flex;align-items:stretch;background:rgba(6,9,15,.55);border:1px solid rgba(255,255,255,.1);border-radius:1.5em;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 #wx .bL,#wx .bR{padding:.8em 1.3em}
 #wx .bM{padding:1.15em .2em}
 #wx:not(.wind) .bR{display:none}
@@ -204,6 +204,11 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 .rainfx i{position:absolute;top:-30%;width:.1em;height:1.5em;border-radius:99px;background:linear-gradient(rgba(160,210,255,0),rgba(200,228,255,.8));animation:drop linear infinite}
 @keyframes drop{from{transform:translateY(0) rotate(8deg)}to{transform:translateY(16em) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){.rainfx i{animation-duration:6s!important}}
+/* v2.9 Fire / Android only: tighter side spacing so the whole strip can scale up larger across the screen */
+html.android #wx{bottom:8px;gap:.3em}html.android #wx:not(.center):not(.right){left:8px}html.android #wx.right{right:8px}
+html.android #wx .bL,html.android #wx .bR{padding:.7em .75em}
+html.android #wx .wc{padding:0 .55em}html.android #wx .wc.hrs{gap:.6em}html.android #wx .hc{column-gap:.2em}html.android #wx .bM{padding:1.15em .1em}
+html.android #wx .wx-top{gap:.45em}html.android #wx .wx-vane{gap:.5em}html.android #wx .vt{min-width:0}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
 </style>
 </head>
@@ -344,7 +349,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='2.8';
+const VERSION='2.9';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -633,9 +638,13 @@ function demoWeather(gen){
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
 /* shrink the strip just enough to always fit the screen width */
-function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(document.documentElement.classList.contains('android')?32:36);
+function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(document.documentElement.classList.contains('android')?16:36);
   for(let i=0;i<4;i++){const need=Math.max(w.scrollWidth,w.getBoundingClientRect().width);if(need<=room)break;
-    w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*room/need*.98).toFixed(2)+'px'}fitCond()}
+    w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*room/need*.98).toFixed(2)+'px'}
+  /* v2.9 Fire / Android: grow the whole strip proportionally to run all the way across (height capped at 45% of the screen) */
+  if(document.documentElement.classList.contains('android')&&!w.classList.contains('off')){const r=w.getBoundingClientRect(),need=Math.max(w.scrollWidth,r.width);
+    if(need>0&&r.height>0){const k=Math.min(room*.98/need,innerHeight*.45/r.height);if(k>1.02)w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*k).toFixed(2)+'px'}}
+  fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
