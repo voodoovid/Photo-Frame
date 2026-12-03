@@ -196,7 +196,9 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx #dial{width:8.4em;height:8.4em;margin:0}#wx .vt{min-width:6em}
 #wx .vs{font-size:2.2em;margin:0}#wx .vd{font-size:1.2em}
 /* v3.5 larger wind speed and direction; "From" removed */
-#wx .vs{font-size:3.2em;line-height:1}#wx .vs small{font-size:.45em}#wx .vd{font-size:2.3em;font-weight:700;line-height:1.05;margin-top:.1em}
+#wx .vs{font-size:3.2em;line-height:1}#wx .vs small{font-size:.45em}
+/* v3.6 smaller km/h so the wind number can be bigger */
+#wx .vs{font-size:4.2em}#wx .vs small{font-size:.26em;margin-left:.15em}#wx .vd{font-size:2.3em;font-weight:700;line-height:1.05;margin-top:.1em}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.1em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
 /* v2.1 falling rain drops behind the current temperature while it is raining */
 #wx .bL{position:relative;overflow:hidden}
@@ -356,7 +358,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.5';
+const VERSION='3.6';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
