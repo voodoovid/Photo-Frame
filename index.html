@@ -195,6 +195,8 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .wx-vane,#wx.wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
 #wx #dial{width:8.4em;height:8.4em;margin:0}#wx .vt{min-width:6em}
 #wx .vs{font-size:2.2em;margin:0}#wx .vd{font-size:1.2em}
+/* v3.5 larger wind speed and direction; "From" removed */
+#wx .vs{font-size:3.2em;line-height:1}#wx .vs small{font-size:.45em}#wx .vd{font-size:2.3em;font-weight:700;line-height:1.05;margin-top:.1em}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.1em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
 /* v2.1 falling rain drops behind the current temperature while it is raining */
 #wx .bL{position:relative;overflow:hidden}
@@ -242,7 +244,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
   <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.75)" stroke-width="2.5"/>
           <g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M50 84v8M8 50h8M84 50h8"/></g>
           <text x="50" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">N</text>
-          <g id="dialPtr"><polygon points="50,23 61.5,42 53.6,42 53.6,79 46.4,79 46.4,42 38.5,42" fill="#f4b942" stroke="#111" stroke-width="1" stroke-linejoin="round"/></g></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd">From <span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
+          <g id="dialPtr"><polygon points="50,23 61.5,42 53.6,42 53.6,79 46.4,79 46.4,42 38.5,42" fill="#f4b942" stroke="#111" stroke-width="1" stroke-linejoin="round"/></g></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd"><span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
 </div>
 
 <!-- Settings (floating pop-up) -->
@@ -354,7 +356,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.4';
+const VERSION='3.5';
 const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
