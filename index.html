@@ -286,7 +286,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
     <section>
       <h3>Connection tests</h3>
       <p>Green = pass, red = fail. Run these after entering your token and connecting Dropbox.</p>
-      <div class="row"><button class="btn pri" id="tRun" data-hint="Test every connection and show pass/fail">Run tests</button><button class="btn" id="demoBtn" data-hint="Preview the slideshow with sample photos and made-up weather">Preview demo</button></div>
+      <div class="row"><button class="btn pri" id="tRun" data-hint="Test every connection and show pass/fail">Run tests</button><button class="btn" id="tMac" data-hint="Test whether this tablet can reach the Mac mini Station server">Test Mac mini</button><button class="btn" id="demoBtn" data-hint="Preview the slideshow with sample photos and made-up weather">Preview demo</button></div>
       <div class="tests" id="tests"></div>
       <div class="ver" id="verSet"></div>
     </section>
@@ -307,6 +307,17 @@ html.android #clock{background:rgba(6,9,15,.55)}
         <button class="btn dan" id="tokDel" data-hint="Remove the token from this device (asks first)">Remove token</button></div>
       <div class="reveal" id="tokRv"></div>
       <div class="stat" id="tokStat"></div>
+    </section>
+    <section>
+      <h3>Mac mini Station (at home)</h3>
+      <p>Your Mac mini's home-network address, e.g. <code>192.168.1.20</code>. Stored on this device only. Photo Frame uses its secure port 8124.</p>
+      <div class="row"><input type="text" id="macIn" placeholder="Mac mini address" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" style="flex:1;min-width:200px">
+        <button class="btn pri" id="macSave" data-hint="Save the Mac mini address on this device">Save</button></div>
+      <div class="row" style="margin-top:10px"><a class="btn dis" id="macCert" target="_blank" rel="noopener" data-hint="Download the Mac mini's certificate so this tablet trusts its secure address (once per device)">Get certificate</a>
+        <a class="btn dis" id="macCheck" target="_blank" rel="noopener" data-hint="Open the Mac mini's secure address in a new tab: a reply means the certificate works; a warning means it is not installed yet">Check certificate</a>
+        <button class="btn" id="macTest" data-hint="Run the green/red Mac mini test">Test Mac mini</button>
+        <button class="btn dan" id="macDel" data-hint="Remove the Mac mini address from this device (asks first)">Remove</button></div>
+      <div class="stat" id="macStat"></div>
     </section>
     <section>
       <h3>Dropbox photos</h3>
@@ -337,6 +348,16 @@ html.android #clock{background:rgba(6,9,15,.55)}
   </div>
 </div></div>
 
+<!-- v3.7 Mac mini test (floating pop-up) -->
+<div class="veil" id="macPop" style="z-index:45"><div class="pop" style="width:min(560px,100%)">
+  <header><h2>Mac mini test</h2><button class="btn pri" id="macPopDone" data-hint="Close the Mac mini test">Done</button></header>
+  <div class="body">
+    <p id="macWho" style="margin-top:0"></p>
+    <div class="tests" id="macTests"></div>
+    <div class="stat" id="macSum"></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="macRun" data-hint="Run the Mac mini test again">Run again</button></div>
+  </div></div></div>
+
 <!-- Folder browser (floating pop-up) -->
 <div class="veil" id="gal"><div class="pop">
   <header><h2>All photos</h2><span class="st" id="galCount" style="font-size:14px"></span><button class="btn pri" id="galClose" data-hint="Close and go back to Settings">Done</button></header>
@@ -358,8 +379,8 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.6';
-const LS={tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
+const VERSION='3.7';
+const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0'},JSON.parse(store.get(LS.set)||'{}'));
@@ -688,6 +709,7 @@ function paintSettings(){
   const on=DBX.connected();$('dbxOn').style.display=on?'':'none';$('dbxOff').style.display=on?'none':'';
   {const ok=v=>v?'✓':'✗',e=$('setupSum');e.className='stat'+(tok&&on?' ok':' bad');e.textContent='Tempest '+ok(tok)+(tok&&WX.name?' ('+WX.name+')':'')+' · Dropbox '+ok(on)+(on?' · folder '+(S.folder||'/'):'')}
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
+  paintMac();
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
   sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');
@@ -779,6 +801,47 @@ $('tRun').onclick=async()=>{
   const rows=steps.map(([n])=>{const d=document.createElement('div');d.className='test';d.innerHTML='<b>…</b><span></span>';d.lastChild.textContent=n;box.appendChild(d);return d});
   for(let i=0;i<steps.length;i++){const d=rows[i];try{const r=await steps[i][1]();d.className='test pass';d.firstChild.textContent='PASS';d.lastChild.textContent=steps[i][0]+' — '+r}
     catch(e){d.className='test fail';d.firstChild.textContent='FAIL';d.lastChild.textContent=steps[i][0]+' — '+(e.message==='Failed to fetch'?'No connection':e.message)}}};
+
+/* ================= v3.7 Mac mini Station: address + green/red test (no data switching yet) ================= */
+const macAddr=()=>(store.get(LS.mac)||'').trim();
+const macBase=a=>'https://'+(a||macAddr())+':8124';
+function cleanMac(v){v=(v||'').trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,'').replace(/:\d+$/,'');return v}
+const macOK=v=>/^192\.168\.\d{1,3}\.\d{1,3}$/.test(v)||/^[a-z0-9-]+\.local$/i.test(v);
+function paintMac(){const a=macAddr(),c=$('macCert'),k=$('macCheck');$('macIn').value='';$('macIn').placeholder=a?'Saved: '+a:'Mac mini address';$('macDel').disabled=!a;
+  if(a){c.href='http://'+a+':8123/station_ca.crt';k.href=macBase(a)+'/api/ping';c.classList.remove('dis');k.classList.remove('dis')}else{c.removeAttribute('href');k.removeAttribute('href');c.classList.add('dis');k.classList.add('dis')}
+  if(!$('macStat').textContent||!a){$('macStat').className='stat'+(a?' ok':'');$('macStat').textContent=a?'Address saved on this device.':'No address saved. The weather comes from Tempest online.'}}
+$('macSave').onclick=()=>{const v=cleanMac($('macIn').value),st=$('macStat');
+  if(!macOK(v)){st.className='stat bad';st.textContent='Use the Mac mini’s 192.168.x.x address (or its name ending in .local).';return}
+  store.set(LS.mac,v);st.className='stat ok';st.textContent='Saved. Tap Test Mac mini to check this tablet can reach it.';paintMac()};
+$('macDel').onclick=async()=>{if(!await confirmBox('Remove Mac mini address?','This tablet will stop looking for the Mac mini.','Remove'))return;store.del(LS.mac);$('macStat').textContent='';paintMac()};
+async function macGet(path,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||5000),t0=performance.now();
+  try{const r=await fetch(macBase()+path,{cache:'no-store',signal:ac.signal});if(!r.ok)throw new Error('Mac mini answered with error '+r.status);const j=await r.json();j&&typeof j==='object'&&(j._ms=Math.round(performance.now()-t0));return j}
+  catch(e){if(e.name==='AbortError')throw new Error('No answer within '+Math.round((ms||5000)/1000)+' s');throw e}finally{clearTimeout(t)}}
+function openMacTest(){$('macPop').classList.add('show');runMacTest()}
+$('macTest').onclick=$('tMac').onclick=openMacTest;$('macRun').onclick=runMacTest;$('macPopDone').onclick=()=>$('macPop').classList.remove('show');
+async function runMacTest(){
+  const box=$('macTests'),sum=$('macSum'),a=macAddr(),tok=store.get(LS.tok),dev={ipad:'iPad',android:'Fire tablet',desktop:'computer'}[document.documentElement.className]||'device';
+  $('macWho').textContent='Testing from this '+dev+(a?' to '+a+' (secure port 8124)':'')+'.';box.innerHTML='';sum.textContent='';$('macRun').disabled=true;
+  let ping=null,lat=null;
+  const steps=[
+    ['Mac mini address',async()=>{if(!a)throw new Error('None saved. Enter it in Setup.');return a}],
+    ['Secure connection (https)',async()=>{if(!a)throw new Error('Needs an address');try{ping=await macGet('/api/ping',5000)}
+      catch(e){throw new Error((e.message==='Failed to fetch'||/load failed|network/i.test(e.message)?'Can’t reach it':e.message)+'. Check: on home Wi-Fi, server running, and this tablet’s certificate installed (Setup → Check certificate).')}
+      if(!ping||!ping.ok)throw new Error('Unexpected reply');return'Station server '+(ping.version||'')+' answered in '+ping._ms+' ms'}],
+    ['3-second wind (/api/wind)',async()=>{if(!ping)throw new Error('Needs the secure connection');const w=await macGet('/api/wind',5000);
+      if(!w)throw new Error('No wind in the last 30 min');if(w.every!=='3 s')throw new Error('Only the 1-minute wind is arriving (hub’s 3-second wind is missing)');
+      if(w.age>15)throw new Error('Newest 3-second wind is '+Math.round(w.age)+' s old');return w.speed_kmh+' km/h from '+card(w.dir)+', '+w.age+' s old'}],
+    ['Wind keeps updating',async()=>{if(!ping)throw new Error('Needs the secure connection');const w1=await macGet('/api/wind',5000);await sleep(4000);const w2=await macGet('/api/wind',5000);
+      if(!w1||!w2)throw new Error('No wind');if(w2.age>10)throw new Error('Not updating ('+Math.round(w2.age)+' s old)');return'Fresh reading again after 4 s ('+w2._ms+' ms)'}],
+    ['Current readings (/api/latest)',async()=>{if(!ping)throw new Error('Needs the secure connection');lat=await macGet('/api/latest',8000);
+      if(!lat||lat.temp==null)throw new Error('No reading in the last hour');const age=Date.now()/1000-lat.t;if(age>300)throw new Error('Newest reading is '+Math.round(age/60)+' min old');
+      const f=feelsCalc(lat.temp,lat.rh==null?50:lat.rh,lat.avg||0),r=(lat.rain||0)*60;
+      return lat.temp.toFixed(1)+'°C, feels like '+deg(f)+', rain '+(r>0?r.toFixed(1)+' mm/h (corrected)':'none')+' · '+Math.round(age)+' s old'}],
+    ['Tempest online (backup)',async()=>{if(!tok)throw new Error('No Tempest token saved');const s=await findStation(tok);const j=await getJSON(API+'observations/station/'+s.station+'?token='+encodeURIComponent(tok));const o=j.obs&&j.obs[0];if(!o)throw new Error('No readings');return'Reachable: '+o.air_temperature+'°C'}]];
+  const rows=steps.map(([n])=>{const d=document.createElement('div');d.className='test';d.innerHTML='<b>…</b><span></span>';d.lastChild.textContent=n;box.appendChild(d);return d});
+  let bad=0;for(let i=0;i<steps.length;i++){const d=rows[i];try{const r=await steps[i][1]();d.className='test pass';d.firstChild.textContent='PASS';d.lastChild.textContent=steps[i][0]+' — '+r}
+    catch(e){bad++;d.className='test fail';d.firstChild.textContent='FAIL';d.lastChild.textContent=steps[i][0]+' — '+(e.message==='Failed to fetch'?'No connection':e.message)}}
+  sum.className='stat '+(bad?'bad':'ok');sum.textContent=bad?bad+' of '+steps.length+' failed on this '+dev+'.':'All green: this '+dev+' can use the Mac mini.';$('macRun').disabled=false}
 
 /* ================= top bar, gestures, keep-awake ================= */
 let barT;const hideBar=()=>$('bar').classList.remove('show');

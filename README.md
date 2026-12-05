@@ -8,3 +8,4 @@ A full-screen photo slideshow for iPad (landscape) that shows photos from Dropbo
 - New, changed and deleted photos in the Dropbox folder are picked up within seconds (Dropbox change notifications), with a small once-a-minute change check as a backup.
 - Settings → Show all photos opens a grid of every photo and video; tap one to show it now.
 - Settings includes pass/fail connection tests and a demo preview.
+- v3.7: Setup → Mac mini Station takes the Mac mini's home address (stored on the device only) with Get certificate / Check certificate links, and a green/red Mac mini test (secure port 8124: `/api/ping`, `/api/wind`, `/api/latest`, plus Tempest online as the backup). Test only; the weather still comes from Tempest online.
