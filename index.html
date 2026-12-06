@@ -203,6 +203,8 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 /* v2.1 falling rain drops behind the current temperature while it is raining */
 #wx .bL{position:relative;overflow:hidden}
 #wx .bL .wx-top{position:relative;z-index:1}
+/* v3.8 my-yellow star, top left of the current-temp box, while the readings come from the Mac mini Station */
+#wxSrc{position:absolute;top:.45em;left:.55em;width:1.05em;height:1.05em;z-index:2;display:none}#wxSrc svg{width:100%;height:100%;fill:#f4b942;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}#wx.mac #wxSrc{display:block}
 .rainfx{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity 1.2s}
 .rainfx.on{opacity:.7}
 /* v2.6: softer rain — fewer, thinner, fainter drops with no glow */
@@ -239,7 +241,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
-  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><div class="wx-top"><div class="wx-icol"><div class="wx-ico" id="wxIco"></div><div class="wx-rain"><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
+  <div class="blk bL"><div class="rainfx" id="wxRainFx"></div><span id="wxSrc" data-hint="Yellow star: live readings from your Mac mini Station. No star: Tempest online"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg></span><div class="wx-top"><div class="wx-icol"><div class="wx-ico" id="wxIco"></div><div class="wx-rain"><span class="v st" id="wxRate">--</span><span class="r2 st" id="wxRate2"></span></div></div><div class="wx-temp st" id="wxTemp">--°</div><div class="wx-fl"><b>Feels like</b><span class="st" id="wxFeels">(--°)</span><b class="hl">High</b><span class="st" id="wxHi">--°</span></div></div></div>
   <div class="blk bM">
   <div class="wc hrs" id="wxHrs"></div>
   <div class="strip" id="wxDays"></div></div>
@@ -379,7 +381,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.7';
+const VERSION='3.8';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -571,7 +573,7 @@ function demoPhoto(p){return new Promise(res=>{const portrait=p.n%3===2,c=docume
   c.toBlob(res,'image/jpeg',.9)})}
 
 /* ================= Weather (Tempest) ================= */
-const WX={station:null,device:null,name:'',ws:null,wsTry:0,lastRapid:0,angle:0,timers:[],gen:0,obs:null,fc:null};
+const WX={src:'tempest',macFail:0,macTimers:[],station:null,device:null,name:'',ws:null,wsTry:0,lastRapid:0,angle:0,timers:[],gen:0,obs:null,fc:null};
 const API='https://swd.weatherflow.com/swd/rest/';
 const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
@@ -626,13 +628,13 @@ function feelsCalc(t,rh,ms){const v=ms*3.6;
   return t}
 function paintFeels(){const o=WX.obs;if(!o||o.air_temperature==null)return;
   if(o.relative_humidity==null&&o.wind_avg==null){if(o.feels_like!=null)$('wxFeels').textContent='('+deg(o.feels_like)+')';return}
-  const ms=(Date.now()-WX.lastRapid<15000&&WX.rapidMs!=null)?WX.rapidMs:(o.wind_avg||0),rh=o.relative_humidity==null?50:o.relative_humidity;
+  const ms=(Date.now()-WX.lastRapid<(WX.src==='mac'?45000:15000)&&WX.rapidMs!=null)?WX.rapidMs:(o.wind_avg||0),rh=o.relative_humidity==null?50:o.relative_humidity;
   $('wxFeels').textContent='('+deg(feelsCalc(o.air_temperature,rh,ms))+')'}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
   setRainFx((o.precip||0)*60);paintCond();
   paintFeels();
-  if(Date.now()-WX.lastRapid>20000)setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
+  if(Date.now()-WX.lastRapid>(WX.src==='mac'?45000:20000))setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
   WX.fc=f;requestAnimationFrame(fitWx);const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
@@ -650,28 +652,50 @@ async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)thr
 async function findStation(tok){const j=await getJSON(API+'stations?token='+encodeURIComponent(tok));const s=(j.stations||[])[0];if(!s)throw new Error('No station found on this Tempest account');
   const d=(s.devices||[]).find(x=>x.device_type==='ST')||(s.devices||[]).find(x=>x.device_type==='SK');return{station:s.station_id,device:d&&d.device_id,name:s.public_name||s.name||'Tempest'}}
 const fcURL=(tok,st)=>API+'better_forecast?station_id='+st+'&units_temp=c&units_wind=kph&units_pressure=mb&units_precip=mm&units_distance=km&token='+encodeURIComponent(tok);
-async function pullObs(gen){try{const j=await getJSON(API+'observations/station/'+WX.station+'?token='+encodeURIComponent(store.get(LS.tok)));if(gen===WX.gen&&j.obs&&j.obs[0])paintObs(j.obs[0])}catch(e){}}
+async function pullObs(gen){try{const j=await getJSON(API+'observations/station/'+WX.station+'?token='+encodeURIComponent(store.get(LS.tok)));if(gen===WX.gen&&WX.src==='tempest'&&j.obs&&j.obs[0])paintObs(j.obs[0])}catch(e){}}
 async function pullFc(gen){try{const j=await getJSON(fcURL(store.get(LS.tok),WX.station));if(gen===WX.gen)paintForecast(j)}catch(e){}}
 function openSocket(gen){
   if(gen!==WX.gen||!WX.device)return;try{WX.ws&&WX.ws.close()}catch(e){}
   WX.wsAt=Date.now();const ws=WX.ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(store.get(LS.tok)));
   ws.onopen=()=>{WX.wsTry=0;WX.wsAt=Date.now();ws.send(JSON.stringify({type:'listen_rapid_start',device_id:WX.device,id:'pf-wind'}))};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='rapid_wind'&&m.ob){WX.lastRapid=Date.now();WX.rapidMs=m.ob[1];setWind(m.ob[1]*3.6,m.ob[2],null);paintFeels();liveTag()}};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='rapid_wind'&&m.ob&&WX.src==='tempest'){WX.lastRapid=Date.now();WX.rapidMs=m.ob[1];setWind(m.ob[1]*3.6,m.ob[2],null);paintFeels();liveTag()}};
   ws.onclose=()=>{if(gen===WX.gen&&WX.ws===ws)setTimeout(()=>openSocket(gen),Math.min(30000,2000*++WX.wsTry))};ws.onerror=()=>{try{ws.close()}catch(e){}}}
-function liveTag(){const on=Date.now()-WX.lastRapid<15000,e=$('wxLive');e.classList.toggle('on',on);e.textContent=on?'Live':(WX.lastRapid?'Paused':'Waiting')}
+function liveTag(){const on=Date.now()-WX.lastRapid<(WX.src==='mac'?45000:15000),e=$('wxLive');e.classList.toggle('on',on);e.textContent=on?'Live':(WX.lastRapid?'Paused':'Waiting')}
 setInterval(liveTag,5000);
 /* wind watchdog: Tempest sends wind every 3 s; if nothing arrives for 15 s the link has stalled, so reconnect */
-setInterval(()=>{if(DEMO||!WX.device||!WX.ws||document.visibilityState!=='visible')return;
+setInterval(()=>{if(DEMO||WX.src==='mac'||!WX.device||!WX.ws||document.visibilityState!=='visible')return;
   const last=Math.max(WX.lastRapid||0,WX.wsAt||0);if(Date.now()-last>15000){WX.wsAt=Date.now();openSocket(WX.gen)}},5000);
-function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0;setRainFx.last=0;setRainFx(0)}
+function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];WX.macTimers.forEach(clearInterval);WX.macTimers=[];WX.src='tempest';WX.macFail=0;WX.windAt=0;$('wx').classList.remove('mac');try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0;setRainFx.last=0;setRainFx(0)}
 async function startWeather(){
   stopWeather();const gen=WX.gen;paintWxVisible();
   if(DEMO){demoWeather(gen);return}
   const tok=store.get(LS.tok);if(!tok)return;
+  /* v3.8: Mac mini first (needs no Tempest connection), then Tempest online for the forecast and as the backup */
+  if(macAddr())await macTry(gen);if(gen!==WX.gen)return;
+  WX.timers.push(setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest'&&macAddr()&&document.visibilityState==='visible')macTry(gen)},60000));
   try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);
-    pullObs(gen);pullFc(gen);openSocket(gen);
-    WX.timers.push(setInterval(()=>pullObs(gen),60000),setInterval(()=>pullFc(gen),15*60000));paintWxVisible()}
+    pullFc(gen);WX.timers.push(setInterval(()=>pullFc(gen),15*60000),setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest')pullObs(gen)},60000));
+    if(WX.src!=='mac')useTempest(gen);paintWxVisible()}
   catch(e){if(gen===WX.gen)setTimeout(()=>{if(gen===WX.gen)startWeather()},60000)}}
+/* ---- v3.8 live readings: Mac mini Station at home, Tempest online when it can't be reached ----
+   Mac mini: /api/wind every 3 s (the hub's 3-second wind; slower when the Tempest is in Eco mode), /api/latest every 30 s
+   (temp, humidity, Station's corrected rain). Feels like is worked out here the same way as before (Whether (or not)'s formula).
+   3 missed answers in a row -> Tempest online (live feed + 1-min readings); the Mac mini is tried again every minute.
+   The forecast (icons, High, sky wording) always comes from Tempest online. */
+function useTempest(gen){if(gen!==WX.gen)return;const was=WX.src;WX.macTimers.forEach(clearInterval);WX.macTimers=[];WX.src='tempest';WX.macFail=0;$('wx').classList.remove('mac');
+  WX.lastRapid=0;pullObs(gen);if(!WX.ws||WX.ws.readyState>1)openSocket(gen);if(was==='mac')toast('Weather: Tempest online (Mac mini not reachable)')}
+function useMac(gen){if(gen!==WX.gen)return;const was=WX.src;WX.src='mac';WX.macFail=0;$('wx').classList.add('mac');
+  const ws=WX.ws;WX.ws=null;try{ws&&ws.close()}catch(e){}WX.macTimers.forEach(clearInterval);
+  WX.macTimers=[setInterval(()=>macWind(gen),3000),setInterval(()=>macLatest(gen),30000)];if(was!=='mac'&&WX.everMac)toast('Weather: Mac mini Station ★');WX.everMac=1}
+async function macTry(gen){try{const j=await macGet('/api/ping',4000);if(!j||!j.ok||gen!==WX.gen)return false;await macLatest(gen,true);await macWind(gen,true);if(gen!==WX.gen)return false;useMac(gen);return true}catch(e){return false}}
+function macMiss(gen){if(gen!==WX.gen||WX.src!=='mac')return;if(++WX.macFail>=3)useTempest(gen)}
+async function macWind(gen,first){try{const w=await macGet('/api/wind',4000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!w)return;
+    const at=Date.now()-w.age*1000;if(w.age<=45&&at>(WX.windAt||0)+500){WX.windAt=at;WX.lastRapid=Date.now();WX.rapidMs=w.speed_kmh/3.6;setWind(w.speed_kmh,w.dir,w.gust_kmh);paintFeels();liveTag()}}
+  catch(e){if(first)throw e;macMiss(gen)}}
+async function macLatest(gen,first){try{const o=await macGet('/api/latest',6000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!o||o.temp==null)return;
+    paintObs({air_temperature:o.temp,relative_humidity:o.rh,wind_avg:o.avg,wind_gust:o.gust,wind_direction:o.dir,precip:o.rain||0})}
+  catch(e){if(first)throw e;macMiss(gen)}}
+function macTick(gen){if(gen!==WX.gen)return;macLatest(gen);macWind(gen)}
 function demoWeather(gen){
   const t=Math.floor(Date.now()/1000),ic=['rainy','possibly-rainy-day','partly-cloudy-day','cloudy','clear-day','rainy'];
   paintObs({air_temperature:7.4,feels_like:5.1,precip_accum_local_day:4.2,precip:.03,wind_avg:3,wind_gust:6,wind_direction:200});
@@ -692,7 +716,7 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
   $('ckTime').style.fontSize=getComputedStyle($('wxTemp')).fontSize;
   fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
-function paintWxVisible(){$('wx').className=(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
+function paintWxVisible(){$('wx').className=(WX.src==='mac'?'mac ':'')+(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
@@ -714,7 +738,7 @@ function paintSettings(){
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
   sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','wxPos',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
-  const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · token and sign-in are stored on this device only'}
+  const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · live weather: '+(WX.src==='mac'?'Mac mini Station ★':'Tempest online')+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
 function openSettings(){hideReveals();paintSettings();$('settings').classList.add('show');hideBar()}
 function openSetup(){openSettings();$('setup').classList.add('show')}
@@ -825,14 +849,14 @@ async function runMacTest(){
   let ping=null,lat=null;
   const steps=[
     ['Mac mini address',async()=>{if(!a)throw new Error('None saved. Enter it in Setup.');return a}],
-    ['Secure connection (https)',async()=>{if(!a)throw new Error('Needs an address');try{ping=await macGet('/api/ping',5000)}
-      catch(e){throw new Error((e.message==='Failed to fetch'||/load failed|network/i.test(e.message)?'Can’t reach it':e.message)+'. Check: on home Wi-Fi, server running, and this tablet’s certificate installed (Setup → Check certificate).')}
+    ['Secure connection (https)',async()=>{if(!a)throw new Error('Needs an address');try{ping=await macGet('/api/ping',12000)}
+      catch(e){const fire=document.documentElement.className==='android';throw new Error((e.message==='Failed to fetch'||/load failed|network/i.test(e.message)?'Can’t reach it':e.message)+'. Check: on home Wi-Fi, server running, and this tablet’s certificate installed (Setup → Check certificate).'+(fire?' In Chrome, also allow “Local network access” for this site.':''))}
       if(!ping||!ping.ok)throw new Error('Unexpected reply');return'Station server '+(ping.version||'')+' answered in '+ping._ms+' ms'}],
     ['3-second wind (/api/wind)',async()=>{if(!ping)throw new Error('Needs the secure connection');const w=await macGet('/api/wind',5000);
       if(!w)throw new Error('No wind in the last 30 min');if(w.every!=='3 s')throw new Error('Only the 1-minute wind is arriving (hub’s 3-second wind is missing)');
-      if(w.age>15)throw new Error('Newest 3-second wind is '+Math.round(w.age)+' s old');return w.speed_kmh+' km/h from '+card(w.dir)+', '+w.age+' s old'}],
+      if(w.age>40)throw new Error('Newest 3-second wind is '+Math.round(w.age)+' s old');return w.speed_kmh+' km/h from '+card(w.dir)+', '+w.age+' s old'+(w.age>8?' (Tempest Eco mode: calm wind is sampled every 15 s)':'')}],
     ['Wind keeps updating',async()=>{if(!ping)throw new Error('Needs the secure connection');const w1=await macGet('/api/wind',5000);await sleep(4000);const w2=await macGet('/api/wind',5000);
-      if(!w1||!w2)throw new Error('No wind');if(w2.age>10)throw new Error('Not updating ('+Math.round(w2.age)+' s old)');return'Fresh reading again after 4 s ('+w2._ms+' ms)'}],
+      if(!w1||!w2)throw new Error('No wind');if(w2.age>40)throw new Error('Not updating ('+Math.round(w2.age)+' s old)');return w2.age>8?'Updating at Eco-mode pace ('+Math.round(w2.age)+' s old)':'Fresh reading again after 4 s ('+w2._ms+' ms)'}],
     ['Current readings (/api/latest)',async()=>{if(!ping)throw new Error('Needs the secure connection');lat=await macGet('/api/latest',8000);
       if(!lat||lat.temp==null)throw new Error('No reading in the last hour');const age=Date.now()/1000-lat.t;if(age>300)throw new Error('Newest reading is '+Math.round(age/60)+' min old');
       const f=feelsCalc(lat.temp,lat.rh==null?50:lat.rh,lat.avg||0),r=(lat.rain||0)*60;
@@ -859,7 +883,7 @@ $('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
 document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!document.querySelector('.veil.show')&&e.movementX+e.movementY!==0)showBar()});
 document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))return;if(e.key==='ArrowRight')display(1);else if(e.key==='ArrowLeft')display(-1);else if(e.key===' ')$('bPlay').onclick()});
 let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullObs(WX.gen);pullFc(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}if(show.pos>=0)schedule();if(!DEMO&&DBX.connected())syncChanges(show.gen)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(!DEMO&&WX.station){pullFc(WX.gen);if(WX.src==='mac')macTick(WX.gen);else{pullObs(WX.gen);if(!WX.ws||WX.ws.readyState>1)openSocket(WX.gen)}}if(show.pos>=0)schedule();if(!DEMO&&DBX.connected())syncChanges(show.gen)}});
 document.addEventListener('pointerdown',()=>{if(!lock||lock.released)keepAwake();
   {const v=curVideo();if(v&&S.vidSound&&v.muted)v.muted=false} /* a tap lets the tablet play video sound */
   if(document.documentElement.classList.contains('android')&&!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches&&document.documentElement.requestFullscreen)
