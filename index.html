@@ -381,7 +381,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='3.8';
+const VERSION='3.9';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -672,7 +672,7 @@ async function startWeather(){
   const tok=store.get(LS.tok);if(!tok)return;
   /* v3.8: Mac mini first (needs no Tempest connection), then Tempest online for the forecast and as the backup */
   if(macAddr())await macTry(gen);if(gen!==WX.gen)return;
-  WX.timers.push(setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest'&&macAddr()&&document.visibilityState==='visible')macTry(gen)},60000));
+  WX.timers.push(setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest'&&macAddr()&&document.visibilityState==='visible')macTry(gen)},30000));
   try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);
     pullFc(gen);WX.timers.push(setInterval(()=>pullFc(gen),15*60000),setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest')pullObs(gen)},60000));
     if(WX.src!=='mac')useTempest(gen);paintWxVisible()}
@@ -680,19 +680,20 @@ async function startWeather(){
 /* ---- v3.8 live readings: Mac mini Station at home, Tempest online when it can't be reached ----
    Mac mini: /api/wind every 3 s (the hub's 3-second wind; slower when the Tempest is in Eco mode), /api/latest every 30 s
    (temp, humidity, Station's corrected rain). Feels like is worked out here the same way as before (Whether (or not)'s formula).
-   3 missed answers in a row -> Tempest online (live feed + 1-min readings); the Mac mini is tried again every minute.
+   4 missed answers in a row -> Tempest online (live feed + 1-min readings); the Mac mini is tried again every 30 s.
    The forecast (icons, High, sky wording) always comes from Tempest online. */
 function useTempest(gen){if(gen!==WX.gen)return;const was=WX.src;WX.macTimers.forEach(clearInterval);WX.macTimers=[];WX.src='tempest';WX.macFail=0;$('wx').classList.remove('mac');
   WX.lastRapid=0;pullObs(gen);if(!WX.ws||WX.ws.readyState>1)openSocket(gen);if(was==='mac')toast('Weather: Tempest online (Mac mini not reachable)')}
 function useMac(gen){if(gen!==WX.gen)return;const was=WX.src;WX.src='mac';WX.macFail=0;$('wx').classList.add('mac');
   const ws=WX.ws;WX.ws=null;try{ws&&ws.close()}catch(e){}WX.macTimers.forEach(clearInterval);
   WX.macTimers=[setInterval(()=>macWind(gen),3000),setInterval(()=>macLatest(gen),30000)];if(was!=='mac'&&WX.everMac)toast('Weather: Mac mini Station ★');WX.everMac=1}
-async function macTry(gen){try{const j=await macGet('/api/ping',4000);if(!j||!j.ok||gen!==WX.gen)return false;await macLatest(gen,true);await macWind(gen,true);if(gen!==WX.gen)return false;useMac(gen);return true}catch(e){return false}}
-function macMiss(gen){if(gen!==WX.gen||WX.src!=='mac')return;if(++WX.macFail>=3)useTempest(gen)}
-async function macWind(gen,first){try{const w=await macGet('/api/wind',4000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!w)return;
+/* v3.9: generous first-connection wait (the Fire's first secure connection is slow), and the reason is kept for Settings */
+async function macTry(gen){if(WX.trying)return false;WX.trying=1;try{const j=await macGet('/api/ping',12000);if(!j||!j.ok||gen!==WX.gen)return false;await macLatest(gen,true);await macWind(gen,true);if(gen!==WX.gen)return false;WX.macWhy='';useMac(gen);return true}catch(e){WX.macWhy=e.message==='Failed to fetch'?'not reachable':e.message;return false}finally{WX.trying=0;if($('settings').classList.contains('show'))paintSettings()}}
+function macMiss(gen){if(gen!==WX.gen||WX.src!=='mac')return;if(++WX.macFail>=4){WX.macWhy='stopped answering';useTempest(gen)}}
+async function macWind(gen,first){if(!first&&WX.windBusy)return;WX.windBusy=1;try{const w=await macGet('/api/wind',8000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!w)return;
     const at=Date.now()-w.age*1000;if(w.age<=45&&at>(WX.windAt||0)+500){WX.windAt=at;WX.lastRapid=Date.now();WX.rapidMs=w.speed_kmh/3.6;setWind(w.speed_kmh,w.dir,w.gust_kmh);paintFeels();liveTag()}}
-  catch(e){if(first)throw e;macMiss(gen)}}
-async function macLatest(gen,first){try{const o=await macGet('/api/latest',6000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!o||o.temp==null)return;
+  catch(e){if(first)throw e;macMiss(gen)}finally{WX.windBusy=0}}
+async function macLatest(gen,first){try{const o=await macGet('/api/latest',12000);if(gen!==WX.gen||(!first&&WX.src!=='mac'))return;WX.macFail=0;if(!o||o.temp==null)return;
     paintObs({air_temperature:o.temp,relative_humidity:o.rh,wind_avg:o.avg,wind_gust:o.gust,wind_direction:o.dir,precip:o.rain||0})}
   catch(e){if(first)throw e;macMiss(gen)}}
 function macTick(gen){if(gen!==WX.gen)return;macLatest(gen);macWind(gen)}
@@ -738,7 +739,7 @@ function paintSettings(){
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
   sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','wxPos',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
-  const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · live weather: '+(WX.src==='mac'?'Mac mini Station ★':'Tempest online')+' · token and sign-in are stored on this device only'}
+  const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · live weather: '+(WX.src==='mac'?'Mac mini Station ★':'Tempest online'+(macAddr()&&WX.macWhy?' (Mac mini: '+WX.macWhy+')':''))+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
 function openSettings(){hideReveals();paintSettings();$('settings').classList.add('show');hideBar()}
 function openSetup(){openSettings();$('setup').classList.add('show')}
@@ -836,7 +837,7 @@ function paintMac(){const a=macAddr(),c=$('macCert'),k=$('macCheck');$('macIn').
   if(!$('macStat').textContent||!a){$('macStat').className='stat'+(a?' ok':'');$('macStat').textContent=a?'Address saved on this device.':'No address saved. The weather comes from Tempest online.'}}
 $('macSave').onclick=()=>{const v=cleanMac($('macIn').value),st=$('macStat');
   if(!macOK(v)){st.className='stat bad';st.textContent='Use the Mac mini’s 192.168.x.x address (or its name ending in .local).';return}
-  store.set(LS.mac,v);st.className='stat ok';st.textContent='Saved. Tap Test Mac mini to check this tablet can reach it.';paintMac()};
+  store.set(LS.mac,v);st.className='stat ok';st.textContent='Saved. Tap Test Mac mini to check this tablet can reach it.';paintMac();if(WX.src!=='mac')macTry(WX.gen)};
 $('macDel').onclick=async()=>{if(!await confirmBox('Remove Mac mini address?','This tablet will stop looking for the Mac mini.','Remove'))return;store.del(LS.mac);$('macStat').textContent='';paintMac()};
 async function macGet(path,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||5000),t0=performance.now();
   try{const r=await fetch(macBase()+path,{cache:'no-store',signal:ac.signal});if(!r.ok)throw new Error('Mac mini answered with error '+r.status);const j=await r.json();j&&typeof j==='object'&&(j._ms=Math.round(performance.now()-t0));return j}
@@ -865,6 +866,7 @@ async function runMacTest(){
   const rows=steps.map(([n])=>{const d=document.createElement('div');d.className='test';d.innerHTML='<b>…</b><span></span>';d.lastChild.textContent=n;box.appendChild(d);return d});
   let bad=0;for(let i=0;i<steps.length;i++){const d=rows[i];try{const r=await steps[i][1]();d.className='test pass';d.firstChild.textContent='PASS';d.lastChild.textContent=steps[i][0]+' — '+r}
     catch(e){bad++;d.className='test fail';d.firstChild.textContent='FAIL';d.lastChild.textContent=steps[i][0]+' — '+(e.message==='Failed to fetch'?'No connection':e.message)}}
+  if(!bad&&WX.src!=='mac')macTry(WX.gen); /* v3.9: switch to the Mac mini straight after an all-green test */
   sum.className='stat '+(bad?'bad':'ok');sum.textContent=bad?bad+' of '+steps.length+' failed on this '+dev+'.':'All green: this '+dev+' can use the Mac mini.';$('macRun').disabled=false}
 
 /* ================= top bar, gestures, keep-awake ================= */
