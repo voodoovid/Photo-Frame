@@ -188,6 +188,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .hc{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:.35em;align-items:center;line-height:1.05}
 #wx .hc .hi{grid-row:1/3}#wx .hc b{text-align:left}#wx .hc .ht{text-align:left}
 #wx .hc b{font-size:1.5em;font-weight:700;opacity:.9;white-space:nowrap}
+#wx .hc .lst{color:#f4b942;font-size:.8em;margin-right:.2em;vertical-align:.08em}
 #wx .hc .hi{width:5em;height:5em;margin:0;grid-column:1}#wx .hc .hi svg{width:100%;height:100%;display:block}
 #wx .hc .ht{font-size:2.6em;font-weight:700;font-variant-numeric:tabular-nums}
 /* v2.5 rain-now readout sits under the condition icon (no heading); icon nudged up */
@@ -313,6 +314,17 @@ html.android #clock{background:rgba(6,9,15,.55)}
       <div class="reveal" id="tokRv"></div>
       <div class="stat" id="tokStat"></div>
     </section>
+    <section>
+      <h3>Amankenzie Learned forecast <span style="font-weight:400;opacity:.7">(optional)</span></h3>
+      <p>The read-only token for your private Logs repo (the same one Whether (or not) and Station use). The next-hours forecast then uses your learned forecast for the first 3 hours, marked with a yellow ★, the same as Whether (or not). Stored on this device only.</p>
+      <div class="row"><input type="password" id="logIn" placeholder="Logs token" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:220px">
+        <button class="btn pri" id="logSave" data-hint="Save the Logs token on this device and check the learned forecast">Save</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="logCopy" data-hint="Copy the saved Logs token to the clipboard">Copy token</button>
+        <button class="btn" id="logShow" data-rv="logRv" data-hint="Show or hide the saved Logs token so you can read it or type it on another device">Show token</button>
+        <button class="btn dan" id="logDel" data-hint="Remove the Logs token from this device (asks first)">Remove token</button></div>
+      <div class="reveal" id="logRv"></div>
+      <div class="stat" id="logStat"></div>
+    </section>
     <section class="macOnly">
       <h3>Mac mini Station (at home)</h3>
       <p>Your Mac mini's home-network address, e.g. <code>192.168.1.20</code>. Stored on this device only. Photo Frame uses its secure port 8124.</p>
@@ -384,8 +396,8 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.1';
-const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
+const VERSION='4.2';
+const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0'},JSON.parse(store.get(LS.set)||'{}'));
@@ -587,6 +599,7 @@ const SKY={'clear-day':'Sunny','clear-night':'Clear','partly-cloudy-day':'Partly
   snow:'Snow','possibly-snow-day':'Snow showers','possibly-snow-night':'Snow showers',sleet:'Freezing rain','possibly-sleet-day':'Freezing rain','possibly-sleet-night':'Freezing rain',
   thunderstorm:'Thunderstorms','possibly-thunderstorm-day':'Chance of thunder','possibly-thunderstorm-night':'Chance of thunder',windy:'Windy'};
 function rainWord(rate){if(rate>0)return[tpRainWord(rate),(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h'];
+  {const o=omNow();if(o)return[omWord(o.weather_code,o.is_day,o.precipitation),'']}
   const ic=WX.fc&&WX.fc.current_conditions&&WX.fc.current_conditions.icon;return[ic?(SKY[ic]||'Cloudy'):'--','']}
 function paintCond(){const rw=rainWord(((WX.obs&&WX.obs.precip)||0)*60),e=$('wxRate');e.textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';fitCond()}
 /* shrink the wording to fit on one line under the icon (never cut off) */
@@ -643,22 +656,97 @@ function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
 function paintForecast(f){
   WX.fc=f;requestAnimationFrame(fitWx);const cc=f.current_conditions||{},daily=(f.forecast&&f.forecast.daily)||[];
-  $('wxIco').innerHTML=wxIcon(cc.icon);paintCond();
+  paintSky();
   if(daily[0])$('wxHi').textContent=deg(daily[0].air_temp_high);
   if(!WX.obs&&cc.air_temperature!=null)paintObs({air_temperature:cc.air_temperature,precip_accum_local_day:cc.precip_accum_local_day,precip:0,
     wind_avg:cc.wind_avg/3.6,wind_gust:cc.wind_gust/3.6,wind_direction:cc.wind_direction});
   if(cc.feels_like!=null&&(!WX.obs||WX.obs.feels_like==null))$('wxFeels').textContent='('+deg(cc.feels_like)+')';
-  const hr=(f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000;
-  $('wxHrs').innerHTML=[2,4,6,8].map(n=>{const h=hr.find(x=>x.time>=now+n*3600-1800);if(!h)return'';const d=new Date(h.time*1000),H=d.getHours();
-    return`<div class="hc"><b>${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(h.icon)}</div><div class="ht st">${deg(h.air_temperature)}</div></div>`}).join('');
   const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $('wxDays').innerHTML=daily.slice(1,6).map(d=>`<div class="cell"><div class="t">${DN[new Date(d.day_start_local*1000).getDay()]}</div><div class="i">${wxIcon(d.icon)}</div><div class="v st">${deg(d.air_temp_high)} <span class="lo">${deg(d.air_temp_low)}</span></div><div class="p">${Math.round(d.precip_probability||0)}%</div></div>`).join('')}
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===401||r.status===403?'Tempest did not accept that token':'Tempest error '+r.status);return r.json()}
 async function findStation(tok){const j=await getJSON(API+'stations?token='+encodeURIComponent(tok));const s=(j.stations||[])[0];if(!s)throw new Error('No station found on this Tempest account');
-  const d=(s.devices||[]).find(x=>x.device_type==='ST')||(s.devices||[]).find(x=>x.device_type==='SK');return{station:s.station_id,device:d&&d.device_id,name:s.public_name||s.name||'Tempest'}}
+  const d=(s.devices||[]).find(x=>x.device_type==='ST')||(s.devices||[]).find(x=>x.device_type==='SK');if(s.latitude!=null&&s.longitude!=null)store.set(LS.loc,JSON.stringify({lat:+s.latitude,lon:+s.longitude}));
+  return{station:s.station_id,device:d&&d.device_id,name:s.public_name||s.name||'Tempest',lat:s.latitude,lon:s.longitude}}
 const fcURL=(tok,st)=>API+'better_forecast?station_id='+st+'&units_temp=c&units_wind=kph&units_pressure=mb&units_precip=mm&units_distance=km&token='+encodeURIComponent(tok);
 async function pullObs(gen){try{const j=await getJSON(API+'observations/station/'+WX.station+'?token='+encodeURIComponent(store.get(LS.tok)));if(gen===WX.gen&&WX.src==='tempest'&&j.obs&&j.obs[0])paintObs(j.obs[0])}catch(e){}}
 async function pullFc(gen){try{const j=await getJSON(fcURL(store.get(LS.tok),WX.station));if(gen===WX.gen)paintForecast(j)}catch(e){}}
+
+/* ================= v4.2: forecast sources now match Whether (or not)'s Next 24 hours =================
+   Sky icon + wording and the next-hours icons: Environment Canada GEM via Open-Meteo, with best_match catching rain GEM misses
+   (same merge and rain rules as Whether (or not)). Next-hours temperatures: Amankenzie Learned forecast for hours 1–3 (yellow star,
+   needs the Logs token), then Tempest's own forecast. If Open-Meteo can't be reached, the Tempest icons are used as before.
+   The station's location goes only to Open-Meteo, and is kept on this device only. */
+const OMM=['gem_seamless','best_match'];
+const WET=c=>(c>=51&&c<=67)||(c>=80&&c<=82)||c>=95, SNOWY=c=>(c>=71&&c<=77)||c===85||c===86, PCODE=c=>WET(c)||SNOWY(c);
+const wetter=(a,b)=>PCODE(a)?a:PCODE(b)?b:a;
+function omRainFix(o,sec){if(!o)return;
+  const g=o.weather_code_gem_seamless,b=o.weather_code_best_match,pg=o.precipitation_gem_seamless,pb=o.precipitation_best_match,prob=o.precipitation_probability_best_match;
+  if(Array.isArray(g)){o.weather_code_gem_seamless=g.map((c,i)=>{let code=wetter(c,b&&b[i]);const mm=Math.max((pg&&pg[i])||0,(pb&&pb[i])||0),pr=(prob&&prob[i])||0;
+      if(!PCODE(code)&&(mm>=0.1||pr>=40))code=mm>=2.5?63:mm>=0.5?61:pr>=60?61:80;return code});
+    if(pg&&pb)o.precipitation_gem_seamless=pg.map((v,i)=>Math.max(v||0,pb[i]||0))}
+  else if(g!=null){let code=wetter(g,b);if(!PCODE(code)&&Math.max(pg||0,pb||0)>=0.1)code=61;o.weather_code_gem_seamless=code;if(pg!=null&&pb!=null)o.precipitation_gem_seamless=Math.max(pg,pb)}}
+function omMerge(j){for(const sec of ['current','hourly']){const o=j[sec];if(!o)continue;omRainFix(o,sec);const out={};
+    const bases=new Set(Object.keys(o).map(k=>{for(const m of OMM)if(k.endsWith('_'+m))return k.slice(0,-m.length-1);return k}));
+    for(const b of bases){const vs=[...OMM.map(m=>o[b+'_'+m]),o[b]].filter(v=>v!==undefined);if(!vs.length)continue;
+      out[b]=Array.isArray(vs[0])?vs[0].map((_,i)=>{for(const v of vs)if(Array.isArray(v)&&v[i]!=null)return v[i];return null}):(vs.find(v=>v!=null)??null)}
+    j[sec]=out}return j}
+function omPass(j){const H=j.hourly,C=j.current;
+  /* a model can say "snow" at mild temperatures: show it as rain above 3° */
+  if(H&&H.weather_code)H.weather_code=H.weather_code.map((c,i)=>{const t=H.temperature_2m&&H.temperature_2m[i];if(!SNOWY(c)||t==null||t<=3)return c;return(c===85||c===86)?(c===86?81:80):((H.precipitation&&H.precipitation[i])||0)>=2.5||c>=75?63:61});
+  if(C&&SNOWY(C.weather_code)&&(C.temperature_2m??-99)>3)C.weather_code=(C.weather_code===85||C.weather_code===86)?80:((C.precipitation||0)>=2.5?63:61);
+  if(H&&H.weather_code&&H.precipitation_probability)H.weather_code=H.weather_code.map((c,i)=>{if(PCODE(c))return c;const pr=H.precipitation_probability[i]||0,mm=(H.precipitation&&H.precipitation[i])||0;
+    if(mm>=2.5)return 63;if(mm>=0.1||pr>=50)return 61;if(pr>=40)return 80;return c});
+  return j}
+/* Whether (or not)'s words */
+function rainWd(mm,sh){const w=mm<.3?'Drizzle':mm<1?'Light rain':mm<2.5?'Rain':mm<10?'Heavy rain':'Very heavy rain';return sh&&mm>=.3?(mm<1?'Light showers':mm<2.5?'Showers':'Heavy showers'):w}
+function omWord(c,day,mm){const live=mm!=null&&isFinite(mm)&&mm>0;
+  if(c===0)return day?'Sunny':'Clear';if(c===1)return day?'Mostly sunny':'Mostly clear';if(c===2)return'Partly cloudy';if(c===3)return'Overcast';if(c===45||c===48)return'Fog';
+  if(c>=51&&c<=57)return c>=56?'Freezing drizzle':live?rainWd(mm):'Drizzle';
+  if(c>=61&&c<=67)return c>=66?'Freezing rain':live?rainWd(mm):c===65?'Heavy rain':c===61?'Light rain':'Rain';
+  if(c>=71&&c<=77)return'Snow';if(c>=80&&c<=82)return live?rainWd(mm,1):'Showers';if(c===85||c===86)return'Snow showers';if(c>=95)return'Thunderstorms';return'Cloudy'}
+/* GEM weather code -> Photo Frame's icon set */
+function omIcon(c,day){const d=day?'day':'night';
+  if(c<=1)return'clear-'+d;if(c===2)return'partly-cloudy-'+d;if(c===3)return'cloudy';if(c===45||c===48)return'foggy';
+  if(c===56||c===57||c===66||c===67)return'sleet';if(SNOWY(c))return'snow';if(c>=95)return'thunderstorm';if(WET(c))return'rainy';return'cloudy'}
+const OM={j:null};
+try{const c=JSON.parse(store.get(LS.om)||'null');if(c&&c.at&&Date.now()-c.at<3*3600000)OM.j=c.j}catch(e){}   /* last forecast, so the panel fills instantly on open */
+const omFresh=()=>!DEMO&&!!OM.j&&Date.now()-OM.j._at<3*3600000;
+const omNow=()=>{if(!omFresh())return null;const c=OM.j.current;return c&&c.weather_code!=null?c:null};
+function omLoc(){if(WX.lat!=null&&WX.lon!=null)return{lat:+WX.lat,lon:+WX.lon};try{return JSON.parse(store.get(LS.loc)||'null')}catch(e){return null}}
+async function omGet(){const L=omLoc();if(!L)throw new Error('Station location not known yet (needs the Tempest token)');
+  const base=`https://api.open-meteo.com/v1/forecast?latitude=${L.lat.toFixed(2)}&longitude=${L.lon.toFixed(2)}&timezone=auto&timeformat=unixtime&forecast_days=2`+
+    '&current=temperature_2m,weather_code,is_day,precipitation&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day';
+  const get=async u=>{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);try{const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('Open-Meteo error '+r.status);return r.json()}finally{clearTimeout(to)}};
+  let j;try{j=omMerge(await get(base+'&models='+OMM.join(',')))}catch(e){j=await get(base)}
+  if(!j.hourly||!j.hourly.time)throw new Error('Forecast was empty');omPass(j);j._at=Date.now();return j}
+async function pullOM(gen){try{const j=await omGet();if(gen!==WX.gen)return;OM.j=j;store.set(LS.om,JSON.stringify({at:j._at,j}));paintSky()}catch(e){}}
+/* Amankenzie Learned forecast (first 3 hours), read from the copy the Mac mini pushes to the private Logs repo, with a read-only token kept on this device */
+const LG={fc:null,at:0,busy:null,
+  async gh(path){const r=await fetch('https://api.github.com/repos/voodoovid/logs/contents/'+path+'?ref=live',{cache:'no-store',headers:{Authorization:'Bearer '+store.get(LS.logs),Accept:'application/vnd.github.raw+json'}});
+    if(!r.ok)throw new Error(r.status===401?'token refused':r.status===403?'token not allowed (needs read access to Logs)':r.status===404?'not in the online copy':'HTTP '+r.status);return r.json()},
+  ok(){const f=this.fc;return!!f&&f.ready!==false&&Array.isArray(f.hourly)&&f.hourly.length>1&&Date.now()/1000-f.issued<75*60},
+  async load(force){if(!store.get(LS.logs)||DEMO)return;if(this.busy)return this.busy;if(!force&&Date.now()-this.at<240000)return;
+    this.busy=(async()=>{try{this.fc=await this.gh('api/forecast.json')}catch(e){this.fc=null;this.err=e.message}this.at=Date.now();this.busy=null;paintSky()})();return this.busy},
+  /* learned temperature at an hour's start time E (each learned hour covers t..t+1 h, so it sits at its half hour; in between, interpolate) */
+  temp(E){if(!store.get(LS.logs)||!this.ok())return null;const H=this.fc.hourly.filter(h=>h.temp_l!=null).map(h=>({m:h.t+1800,T:h.temp_l}));
+    if(H.length&&E<H[0].m&&E>=H[0].m-3600)return H[0].T;
+    for(let i=0;i<H.length-1;i++){const a=H[i],b=H[i+1];if(E>=a.m&&E<=b.m)return a.T+(b.T-a.T)*(E-a.m)/(b.m-a.m)}return null}};
+setInterval(()=>{if(document.visibilityState==='visible')LG.load(false)},300000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')LG.load(false)});
+const STAR='<span class="lst" title="Amankenzie Learned forecast">★</span>';
+function paintSky(){
+  const f=WX.fc,cc=(f&&f.current_conditions)||{},o=omNow();
+  $('wxIco').innerHTML=o?wxIcon(omIcon(o.weather_code,o.is_day)):wxIcon(cc.icon);paintCond();
+  const hr=(f&&f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000,G=omFresh()?OM.j.hourly:null;
+  const gi=t=>G?G.time.findIndex(x=>x===t):-1;
+  $('wxHrs').innerHTML=[2,4,6,8].map(n=>{
+    let h=hr.find(x=>x.time>=now+n*3600-1800),t=h?h.time:null;
+    if(t==null&&G){const i=G.time.findIndex(x=>x>=now+n*3600-1800);if(i>=0)t=G.time[i]}
+    if(t==null)return'';const i=gi(t),H=new Date(t*1000).getHours();
+    const ico=i>=0&&G.weather_code[i]!=null?omIcon(G.weather_code[i],G.is_day[i]):(h?h.icon:'cloudy');
+    const L=t-now<3*3600?LG.temp(t):null,tv=L!=null?L:h?h.air_temperature:(i>=0?G.temperature_2m[i]:null);
+    return`<div class="hc"><b>${L!=null?STAR:''}${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(ico)}</div><div class="ht st">${deg(tv)}</div></div>`}).join('');
+  requestAnimationFrame(fitWx)}
 function openSocket(gen){
   if(gen!==WX.gen||!WX.device)return;try{WX.ws&&WX.ws.close()}catch(e){}
   WX.wsAt=Date.now();const ws=WX.ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(store.get(LS.tok)));
@@ -676,10 +764,12 @@ async function startWeather(){
   if(DEMO){demoWeather(gen);return}
   const tok=store.get(LS.tok);if(!tok)return;
   /* v3.8: Mac mini first (needs no Tempest connection), then Tempest online for the forecast and as the backup */
+  if(omLoc())pullOM(gen);LG.load(true);   /* v4.2: start the GEM forecast and learned forecast straight away (cached location) */
+  WX.timers.push(setInterval(()=>pullOM(gen),15*60000));
   if(macAddr())await macTry(gen);if(gen!==WX.gen)return;
   WX.timers.push(setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest'&&macAddr()&&document.visibilityState==='visible')macTry(gen)},30000));
   try{const s=await findStation(tok);if(gen!==WX.gen)return;Object.assign(WX,s);
-    pullFc(gen);WX.timers.push(setInterval(()=>pullFc(gen),15*60000),setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest')pullObs(gen)},60000));
+    if(!OM.j||!omFresh())pullOM(gen);pullFc(gen);WX.timers.push(setInterval(()=>pullFc(gen),15*60000),setInterval(()=>{if(gen===WX.gen&&WX.src==='tempest')pullObs(gen)},60000));
     if(WX.src!=='mac')useTempest(gen);paintWxVisible()}
   catch(e){if(gen===WX.gen)setTimeout(()=>{if(gen===WX.gen)startWeather()},60000)}}
 /* ---- v3.8 live readings: Mac mini Station at home, Tempest online when it can't be reached ----
@@ -736,6 +826,9 @@ function paintSettings(){
   const tok=store.get(LS.tok);$('tokIn').value='';$('tokIn').placeholder=tok?'Token saved (••••'+tok.slice(-4)+')':'Tempest token';
   $('tokCopy').disabled=$('tokDel').disabled=$('tokShow').disabled=!tok;if(!tok){$('tokRv').classList.remove('show');$('tokRv').textContent='';$('tokShow').textContent='Show token'}
   if(!$('tokStat').textContent||!tok){$('tokStat').className='stat'+(tok?' ok':'');$('tokStat').textContent=tok?(WX.name?'Connected to '+WX.name:'Token saved on this device.'):'No token saved.'}
+  {const lt=store.get(LS.logs);$('logIn').value='';$('logIn').placeholder=lt?'Token saved (••••'+lt.slice(-4)+')':'Logs token';
+    $('logCopy').disabled=$('logDel').disabled=$('logShow').disabled=!lt;if(!lt){$('logRv').classList.remove('show');$('logRv').textContent='';$('logShow').textContent='Show token'}
+    if(!$('logStat').textContent||!lt){$('logStat').className='stat'+(lt?' ok':'');$('logStat').textContent=lt?'Token saved on this device.':'Not connected (next hours use Tempest\'s forecast).'}}
   const on=DBX.connected();$('dbxOn').style.display=on?'':'none';$('dbxOff').style.display=on?'none':'';
   {const ok=v=>v?'✓':'✗',e=$('setupSum');e.className='stat'+(tok&&on?' ok':' bad');e.textContent='Tempest '+ok(tok)+(tok&&WX.name?' ('+WX.name+')':'')+' · Dropbox '+ok(on)+(on?' · folder '+(S.folder||'/'):'')}
   if(!on){$('keyIn').value=store.get(LS.key)||$('keyIn').value;prepAuthLink()}else{$('folderIn').value=S.folder||'/';if(!$('dbxStat').textContent){$('dbxStat').className='stat ok';$('dbxStat').textContent='Dropbox connected.'}}
@@ -753,7 +846,7 @@ $('setupDone').onclick=()=>{hideReveals();paintSettings();$('setup').classList.r
 $('sDone').onclick=()=>{hideReveals();$('setup').classList.remove('show');$('settings').classList.remove('show')};
 /* Show / hide saved values (hidden again whenever Settings closes) */
 const setupCode=()=>'PF1.'+btoa(JSON.stringify({k:store.get(LS.key),r:store.get(LS.ref)}));
-const RV={tokShow:['tokRv','token',()=>store.get(LS.tok),'Tempest token'],codeShow:['codeRv','setup code',()=>store.get(LS.ref)?setupCode():'','Setup code — paste or type into “Setup code from another device”'],keyShow:['keyRv','app key',()=>store.get(LS.key),'Dropbox app key']};
+const RV={tokShow:['tokRv','token',()=>store.get(LS.tok),'Tempest token'],logShow:['logRv','token',()=>store.get(LS.logs),'Logs token'],codeShow:['codeRv','setup code',()=>store.get(LS.ref)?setupCode():'','Setup code — paste or type into “Setup code from another device”'],keyShow:['keyRv','app key',()=>store.get(LS.key),'Dropbox app key']};
 function hideReveals(){Object.entries(RV).forEach(([b,[id,name]])=>{const e=$(id);e.classList.remove('show');e.textContent='';$(b).textContent='Show '+name})}
 Object.entries(RV).forEach(([b,[id,name,get,label]])=>{$(b).onclick=()=>{const e=$(id),open=e.classList.contains('show');
   if(open){e.classList.remove('show');e.textContent='';$(b).textContent='Show '+name;return}
@@ -765,6 +858,12 @@ $('tokSave').onclick=async()=>{const v=$('tokIn').value.trim(),st=$('tokStat');i
   catch(e){st.className='stat bad';st.textContent=e.message==='Failed to fetch'?'No connection to Tempest.':e.message}};
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast('Copy was blocked by the browser')}};
 $('tokCopy').onclick=()=>copy(store.get(LS.tok)||'','Token copied');
+$('logCopy').onclick=()=>copy(store.get(LS.logs)||'','Logs token copied');
+const lgMsg=()=>LG.ok()?'Learned forecast: '+LG.fc.hourly.length+' hours, made '+Math.round((Date.now()/1000-LG.fc.issued)/60)+' min ago':'Learned forecast: '+(LG.fc?'too old or not ready':(LG.err||'not loaded'));
+$('logSave').onclick=async()=>{const v=$('logIn').value.trim(),st=$('logStat');if(!v){st.className='stat bad';st.textContent='Paste a token first.';return}
+  st.className='stat';st.textContent='Checking…';store.set(LS.logs,v);LG.err='';await LG.load(true);paintSettings();st.className='stat '+(LG.ok()?'ok':'bad');st.textContent=lgMsg()};
+$('logDel').onclick=async()=>{if(await confirmBox('Remove Logs token?','The next-hours forecast will stop using your learned forecast and go back to Tempest\'s. Copy the token first if you need it again.','Remove token')){
+  store.del(LS.logs);LG.fc=null;$('logStat').textContent='';paintSettings();paintSky()}};
 $('dbxCopyKey').onclick=()=>copy(store.get(LS.key)||'','App key copied');
 $('dbxCopyCode').onclick=()=>copy(setupCode(),'Setup code copied');
 $('setupUse').onclick=async()=>{const st=$('dbxStat'),oldK=store.get(LS.key);let j;
@@ -824,6 +923,8 @@ $('tRun').onclick=async()=>{
     ['Tempest live wind',()=>new Promise((res,rej)=>{if(!st||!st.device)return rej(new Error('Needs a working token'));const ws=new WebSocket('wss://ws.weatherflow.com/swd/data?token='+encodeURIComponent(tok));
       const t=setTimeout(()=>{ws.close();rej(new Error('No wind reading within 15 seconds'))},15000);ws.onopen=()=>ws.send(JSON.stringify({type:'listen_rapid_start',device_id:st.device,id:'pf-test'}));
       ws.onerror=()=>{clearTimeout(t);rej(new Error('Live feed would not connect'))};ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='rapid_wind'){clearTimeout(t);ws.close();res((m.ob[1]*3.6).toFixed(1)+' km/h from '+card(m.ob[2]))}}})],
+    ['Environment Canada forecast (Open-Meteo)',async()=>{const j=await omGet();const c=j.current||{};return'Now: '+omWord(c.weather_code,c.is_day,c.precipitation)+' · '+j.hourly.time.length+' hours'}],
+    ['Amankenzie Learned forecast',async()=>{if(!store.get(LS.logs))return'Not set up (optional)';await LG.load(true);if(!LG.ok())throw new Error(lgMsg().replace('Learned forecast: ',''));return lgMsg().replace('Learned forecast: ','')}],
     ['Dropbox sign-in',async()=>{if(!DBX.connected())throw new Error('Not connected yet');await DBX.token(true);return'Signed in'}],
     ['Dropbox photo folder',async()=>{if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});const all=j.entries.filter(isMedia),vids=all.filter(e=>VID_RE.test(e.name)).length;files=all.filter(e=>IMG_RE.test(e.name));if(!all.length)throw new Error('No photos or videos found in '+(S.folder||'/'));const m=j.has_more?'+':'';return files.length+m+' photos'+(S.videos?', '+vids+m+' videos':'')+' found'}],
     ['Dropbox video link',async()=>{if(!S.videos)return'Videos are turned off';if(!DBX.connected())throw new Error('Not connected yet');const j=await DBX.rpc('files/list_folder',{path:normPath(S.folder),recursive:!!S.recursive,limit:500});const f=j.entries.find(e=>e['.tag']==='file'&&VID_RE.test(e.name));if(!f)return'No videos in the first 500 files';const r=await load({id:f.id,name:f.name,video:true});return r&&r.url?'Video ready to stream':''}],
