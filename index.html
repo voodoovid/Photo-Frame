@@ -384,7 +384,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.0';
+const VERSION='4.1';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -585,7 +585,7 @@ const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
 const tpRainWord=r=>r<0.25?'Very light rain':r<1?'Light rain':r<4?'Moderate rain':r<16?'Heavy rain':r<50?'Very heavy rain':'Extreme rain';
 const SKY={'clear-day':'Sunny','clear-night':'Clear','partly-cloudy-day':'Partly cloudy','partly-cloudy-night':'Partly cloudy',cloudy:'Overcast',foggy:'Fog',rainy:'Rain','possibly-rainy-day':'Showers','possibly-rainy-night':'Showers',
   snow:'Snow','possibly-snow-day':'Snow showers','possibly-snow-night':'Snow showers',sleet:'Freezing rain','possibly-sleet-day':'Freezing rain','possibly-sleet-night':'Freezing rain',
-  thunderstorm:'Thunderstorms','possibly-thunderstorm-day':'Thunderstorms','possibly-thunderstorm-night':'Thunderstorms',windy:'Windy'};
+  thunderstorm:'Thunderstorms','possibly-thunderstorm-day':'Chance of thunder','possibly-thunderstorm-night':'Chance of thunder',windy:'Windy'};
 function rainWord(rate){if(rate>0)return[tpRainWord(rate),(rate<10?rate.toFixed(1):Math.round(rate))+' mm/h'];
   const ic=WX.fc&&WX.fc.current_conditions&&WX.fc.current_conditions.icon;return[ic?(SKY[ic]||'Cloudy'):'--','']}
 function paintCond(){const rw=rainWord(((WX.obs&&WX.obs.precip)||0)*60),e=$('wxRate');e.textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';fitCond()}
@@ -604,6 +604,8 @@ function wxIcon(name){
   else if(k==='rainy')b=(/possibly/.test(n)?(night?smallMoon:smallSun):'')+cloud(-6,'#cfd8e3')+drops('#7cc4ff');
   else if(k==='sleet')b=cloud(-6,'#cfd8e3')+drops('#b9e3ff')+'<circle cx="46" cy="52" r="3" fill="#fff"/>';
   else if(k==='snow')b=cloud(-6,'#dfe6ee')+'<g fill="#fff"><circle cx="23" cy="49" r="3.2"/><circle cx="33" cy="54" r="3.2"/><circle cx="43" cy="49" r="3.2"/></g>';
+  /* v4.1: a possible thunderstorm looks different from a real one — sun/moon peeking out, lighter cloud, smaller faded bolt */
+  else if(k==='thunderstorm'&&/possibly/.test(n))b=(night?smallMoon:smallSun)+cloud(-6,'#dfe6ee')+'<g opacity=".6" transform="translate(32 50) scale(.7) translate(-32 -50)"><path d="M34 38l-9 13h7l-3 11 11-15h-7l4-9z" fill="#ffd34d"/></g>';
   else if(k==='thunderstorm')b=cloud(-6,'#b9c3d1')+'<path d="M34 38l-9 13h7l-3 11 11-15h-7l4-9z" fill="#ffd34d"/>';
   else if(k==='foggy')b=cloud(-8,'#dfe6ee')+'<g stroke="#eef2f7" stroke-width="4" stroke-linecap="round"><path d="M14 46h36M20 54h28"/></g>';
   else if(k==='windy')b='<g fill="none" stroke="#eef2f7" stroke-width="4.5" stroke-linecap="round"><path d="M8 26h28a7 7 0 1 0-7-7M8 38h40a7 7 0 1 1-7 7M8 32h18"/></g>';
