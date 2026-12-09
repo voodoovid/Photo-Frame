@@ -170,10 +170,10 @@ html.android .pop{background:rgba(20,25,35,.97)}
 /* ---- v2.0 bottom strip: taller current-weather and wind blocks at each end, middle info strip between ---- */
 #wx{display:flex;align-items:flex-end;gap:.45em;padding:0;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
-#wx .blk{display:flex;align-items:stretch;background:rgba(6,9,15,.55);border:1px solid rgba(255,255,255,.1);border-radius:1.5em;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-#wx .bL,#wx .bR{padding:.8em 1.3em}
+#wx .blk,#wind .blk{display:flex;align-items:stretch;background:rgba(6,9,15,.55);border:1px solid rgba(255,255,255,.1);border-radius:1.5em;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+#wx .bL,#wind .bR{padding:.8em 1.3em}
 #wx .bM{padding:1.15em .2em}
-#wx:not(.wind) .bR{display:none}
+#wind.nowind{display:none}
 #wx .wc{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 1.1em;border-left:1px solid rgba(255,255,255,.18)}
 #wx .bM>.wc:first-child{border-left:0}
 #wx .wc>b{font-size:.85em;font-weight:600;opacity:.8;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
@@ -196,11 +196,11 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 #wx .wx-rain{display:flex;flex-direction:column;align-items:center;margin-top:-.35em;max-width:8.5em}
 #wx .wx-rain .v{font-size:1.45em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #wx .wx-rain .r2{font-size:1.05em;font-weight:700;white-space:nowrap}
-#wx .wx-vane,#wx.wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
-#wx #dial{width:8.4em;height:8.4em;margin:0}#wx .vt{min-width:6em}
-#wx .vs{font-size:2.2em;margin:0}#wx .vd{font-size:1.2em}
+#wind .wx-vane{display:flex;flex-direction:row;align-items:center;gap:.7em;margin:0;text-align:left}
+#wind #dial{width:8.4em;height:8.4em;margin:0}#wind .vt{min-width:6em}
+#wind .vs{font-size:2.2em;margin:0}#wind .vd{font-size:1.2em}
 /* v3.5 larger wind speed and direction; "From" removed */
-#wx .vs{font-size:3.2em;line-height:1}#wx .vs small{font-size:.45em}
+#wind .vs{font-size:3.2em;line-height:1}#wind .vs small{font-size:.45em}
 /* v4.3 wind dial = Whether (or not)'s iPad landscape dial: marker sits at the bearing the wind comes FROM and points in,
    dashed flow lines run downwind, blue arc = speed, orange tick = gust */
 #dial{filter:none;overflow:visible}
@@ -216,7 +216,7 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 /* v4.4: no blue — my-yellow pointer, white speed arc and flow lines, orange gust tick */
 #dial .wa{stroke:rgba(255,255,255,.85)}#dial .wfl{stroke:rgba(255,255,255,.9)}#dial .wnd{fill:#f4b942}#dial .wg{stroke:#ff8a3d}
 /* v3.6 smaller km/h so the wind number can be bigger */
-#wx .vs{font-size:4.2em}#wx .vs small{font-size:.26em;margin-left:.15em}#wx .vd{font-size:2.3em;font-weight:700;line-height:1.05;margin-top:.1em}
+#wind .vs{font-size:4.2em}#wind .vs small{font-size:.26em;margin-left:.15em}#wind .vd{font-size:2.3em;font-weight:700;line-height:1.05;margin-top:.1em}
 #wx.days #wxDays{display:grid;grid-template-columns:repeat(5,auto);gap:.2em 1em;min-width:0;margin:0;padding:0 1.1em;border-top:0;border-left:1px solid rgba(255,255,255,.18);align-items:center}
 /* v2.1 falling rain drops behind the current temperature while it is raining */
 #wx .bL{position:relative;overflow:hidden}
@@ -231,14 +231,19 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){.rainfx i{animation-duration:6s!important}}
 /* v2.9 Fire / Android only: tighter side spacing so the whole strip can scale up larger across the screen */
 html.android #wx{bottom:8px;gap:.3em}html.android #wx:not(.center):not(.right){left:8px}html.android #wx.right{right:8px}
-html.android #wx .bL,html.android #wx .bR{padding:.7em .75em}
+html.android #wx .bL,html.android #wind .bR{padding:.7em .75em}
 html.android #wx .wc{padding:0 .55em}html.android #wx .wc.hrs{gap:.6em}html.android #wx .hc{column-gap:.2em}html.android #wx .bM{padding:1.15em .1em}
-html.android #wx .wx-top{gap:.45em}html.android #wx .wx-vane{gap:.5em}html.android #wx .vt{min-width:0}
+html.android #wx .wx-top{gap:.45em}html.android #wind .wx-vane{gap:.5em}html.android #wind .vt{min-width:0}
 /* v3.0 Fire / Android: clock box uses the same see-through background as the temp block */
 html.android #clock{background:rgba(6,9,15,.55)}
+/* v4.5 wind dial and speed in their own box at the top right (top left when the clock is set to the top right) */
+#wind{position:fixed;z-index:10;top:calc(var(--sat) + 18px);right:calc(var(--sar) + 18px);font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.6);transition:opacity .5s}
+#wind.left{right:auto;left:calc(var(--sal) + 18px)}
+#wind.off,#bar.show~#wind{opacity:0;pointer-events:none}
+html.android #wind{top:16px;right:16px}html.android #wind.left{right:auto;left:16px}
 /* v3.3 smaller AM/PM only (time and date sizes unchanged) */
 #ckTime small{font-size:.16em}
-@media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock{font-size:11px}}
+@media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock,#wind{font-size:11px}}
 </style>
 </head>
 <body>
@@ -256,6 +261,10 @@ html.android #clock{background:rgba(6,9,15,.55)}
   <button class="ib" id="bSet" data-hint="Settings: Tempest token, Dropbox sign-in, slideshow options"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 
+<div id="wind" class="off" data-hint="Live wind: speed and the direction it comes from">
+  <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100" aria-hidden="true"><circle class="wbg" cx="50" cy="50" r="46"/><circle class="wr" cx="50" cy="50" r="44"/><line class="wk n" x1="50.0" y1="12.0" x2="50.0" y2="3.0"/><line class="wk" x1="90.0" y1="50.0" x2="97.0" y2="50.0"/><line class="wk" x1="50.0" y1="90.0" x2="50.0" y2="97.0"/><line class="wk" x1="10.0" y1="50.0" x2="3.0" y2="50.0"/><circle class="wt" cx="50" cy="50" r="26"/><circle id="wdA" class="wa" cx="50" cy="50" r="26" transform="rotate(-90 50 50)" stroke-dasharray="0 400" stroke-opacity="0"/><line id="wdG" class="wg" x1="0" y1="0" x2="0" y2="0" opacity="0"/><g id="wdN" opacity="0"><g><line class="wfl" x1="30" y1="14" x2="30" y2="38"/><line class="wfl" x1="70" y1="14" x2="70" y2="38"/><line class="wfl" x1="38" y1="63" x2="38" y2="86"/><line class="wfl" x1="50" y1="61" x2="50" y2="90"/><line class="wfl" x1="62" y1="63" x2="62" y2="86"/></g><circle class="wnd" cx="50" cy="8" r="8"/><path class="wnd" d="M50 42 L39 21 L61 21 Z"/></g></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd"><span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
+</div>
+
 <div id="clock" class="off"><div id="ckTime">&nbsp;</div><div id="ckDate">&nbsp;</div></div>
 
 <div id="wx" class="off">
@@ -263,7 +272,6 @@ html.android #clock{background:rgba(6,9,15,.55)}
   <div class="blk bM">
   <div class="wc hrs" id="wxHrs"></div>
   <div class="strip" id="wxDays"></div></div>
-  <div class="blk bR"><div class="wx-vane"><svg id="dial" viewBox="0 0 100 100" aria-hidden="true"><circle class="wbg" cx="50" cy="50" r="46"/><circle class="wr" cx="50" cy="50" r="44"/><line class="wk n" x1="50.0" y1="12.0" x2="50.0" y2="3.0"/><line class="wk" x1="90.0" y1="50.0" x2="97.0" y2="50.0"/><line class="wk" x1="50.0" y1="90.0" x2="50.0" y2="97.0"/><line class="wk" x1="10.0" y1="50.0" x2="3.0" y2="50.0"/><circle class="wt" cx="50" cy="50" r="26"/><circle id="wdA" class="wa" cx="50" cy="50" r="26" transform="rotate(-90 50 50)" stroke-dasharray="0 400" stroke-opacity="0"/><line id="wdG" class="wg" x1="0" y1="0" x2="0" y2="0" opacity="0"/><g id="wdN" opacity="0"><g><line class="wfl" x1="30" y1="14" x2="30" y2="38"/><line class="wfl" x1="70" y1="14" x2="70" y2="38"/><line class="wfl" x1="38" y1="63" x2="38" y2="86"/><line class="wfl" x1="50" y1="61" x2="50" y2="90"/><line class="wfl" x1="62" y1="63" x2="62" y2="86"/></g><circle class="wnd" cx="50" cy="8" r="8"/><path class="wnd" d="M50 42 L39 21 L61 21 Z"/></g></svg><div class="vt"><div class="vs st"><span id="wxWind">--</span><small>km/h</small></div><div class="vd"><span class="st" id="wxDir">--</span></div><span hidden id="wxGust"></span><span hidden id="wxLive"></span></div></div></div>
 </div>
 
 <!-- Settings (floating pop-up) -->
@@ -286,7 +294,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
       <div class="fld"><label>Show weather</label><div><button class="sw" id="oWx" data-hint="Show the weather panel over the photos"></button></div></div>
       <div class="fld"><label>Position</label><div class="seg" id="oCorner"><button data-v="left" data-hint="Weather along the bottom, starting at the left">Left</button><button data-v="center" data-hint="Weather centred along the bottom">Center</button><button data-v="right" data-hint="Weather along the bottom, ending at the right">Right</button></div></div>
       <div class="fld"><label>Size (weather and clock)</label><div class="seg" id="oSize"><button data-v="s" data-hint="Small weather panel">Small</button><button data-v="m" data-hint="Medium weather panel">Medium</button><button data-v="l" data-hint="Large weather panel">Large</button></div></div>
-      <div class="fld"><label>Show wind vane</label><div><button class="sw" id="oWind" data-hint="Show the live wind vane beside the temperature"></button></div></div>
+      <div class="fld"><label>Show wind vane</label><div><button class="sw" id="oWind" data-hint="Show the live wind vane and speed at the top right"></button></div></div>
       <div class="fld"><label>Show 5-day forecast</label><div><button class="sw" id="oDays" data-hint="Add the 5-day forecast to the weather panel"></button></div></div>
     </section>
     <section>
@@ -407,7 +415,7 @@ html.android #clock{background:rgba(6,9,15,.55)}
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.4';
+const VERSION='4.5';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -773,7 +781,7 @@ function paintSky(){
   $('wxIco').innerHTML=o?wxIcon(omIcon(o.weather_code,o.is_day)):wxIcon(cc.icon);paintCond();
   const hr=(f&&f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000,G=omFresh()?OM.j.hourly:null;
   const gi=t=>G?G.time.findIndex(x=>x===t):-1;
-  $('wxHrs').innerHTML=[2,4,6,8].map(n=>{
+  $('wxHrs').innerHTML=[2,4,6,8,10,12].map(n=>{
     let h=hr.find(x=>x.time>=now+n*3600-1800),t=h?h.time:null;
     if(t==null&&G){const i=G.time.findIndex(x=>x>=now+n*3600-1800);if(i>=0)t=G.time[i]}
     if(t==null)return'';const i=gi(t),H=new Date(t*1000).getHours();
@@ -831,7 +839,7 @@ function demoWeather(gen){
   paintObs({air_temperature:7.4,feels_like:5.1,precip_accum_local_day:4.2,precip:.03,wind_avg:3,wind_gust:6,wind_direction:200});
   paintForecast({current_conditions:{icon:'rainy',conditions:'Light Rain'},forecast:{
     daily:Array.from({length:7},(_,i)=>({day_start_local:t+i*86400,air_temp_high:9-i%3,air_temp_low:3+i%2,precip_probability:[80,60,30,10,70,90,40][i],icon:ic[i%6]})),
-    hourly:Array.from({length:12},(_,i)=>({time:Math.ceil(t/3600)*3600+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5,5,10,20,30][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
+    hourly:Array.from({length:16},(_,i)=>({time:Math.ceil(t/3600)*3600+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5,5,10,20,30,30,25,20,15][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
 /* shrink the strip just enough to always fit the screen width */
@@ -844,10 +852,12 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
   /* v3.0 Fire / Android: clock time matches the current-temp size */
   /* v3.3 all layouts: clock time matches the current-temp size */
   $('ckTime').style.fontSize=getComputedStyle($('wxTemp')).fontSize;
+  $('wind').style.fontSize=getComputedStyle(w).fontSize;   /* v4.5 wind box scales with the weather strip */
   fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(WX.src==='mac'?'mac ':'')+(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
-  $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off')}
+  $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off');
+  $('wind').className=(S.clockCorner==='right'&&S.showClock?'left':'')+(S.vane?'':' nowind')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off')}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
   $('ckDate').textContent=d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}
@@ -1023,7 +1033,7 @@ $('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
   const down=e=>{sx=e.clientX;sy=e.clientY;st=Date.now()};
   const up=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-st<900){display(dx<0?1:-1);return}
     if(Math.abs(dx)<12&&Math.abs(dy)<12){$('bar').classList.contains('show')?hideBar():showBar()}};
-  [stage,$('wx'),$('msg')].forEach(el=>{el.addEventListener('pointerdown',down);el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;up(e)})})})();
+  [stage,$('wx'),$('wind'),$('msg')].forEach(el=>{el.addEventListener('pointerdown',down);el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;up(e)})})})();
 document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!document.querySelector('.veil.show')&&e.movementX+e.movementY!==0)showBar()});
 document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))return;if(e.key==='ArrowRight')display(1);else if(e.key==='ArrowLeft')display(-1);else if(e.key===' ')$('bPlay').onclick()});
 let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
