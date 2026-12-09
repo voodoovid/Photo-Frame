@@ -244,6 +244,10 @@ html.android #clock{background:rgba(6,9,15,.55)}
 html.android #wind{top:16px;right:16px}html.android #wind.left{right:auto;left:16px}
 /* v4.7 iPad / desktop: wind box and bottom weather boxes use the clock's lighter see-through background (Fire already matches its clock) */
 html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,22,.22)}
+/* v4.8 learned-forecast star: same star as the current-temp box, top left above each forecast icon */
+#wx .hc{position:relative}
+#wx .hc .lst{position:absolute;top:-.55em;left:-.1em;width:1.05em;height:1.05em;margin:0;z-index:2}
+#wx .hc .lst svg{width:100%;height:100%;display:block;fill:#f4b942;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 /* v3.3 smaller AM/PM only (time and date sizes unchanged) */
 #ckTime small{font-size:.16em}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock,#wind{font-size:11px}}
@@ -418,7 +422,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.7';
+const VERSION='4.8';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -779,7 +783,7 @@ const LG={fc:null,at:0,busy:null,
     const z=H[H.length-1];if(z&&E>z.m&&E<=z.m+1800)return z.T;return null}};
 setInterval(()=>{if(document.visibilityState==='visible')LG.load(false)},300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')LG.load(false)});
-const STAR='<span class="lst" title="Amankenzie Learned forecast">★</span>';
+const STAR='<span class="lst" data-hint="Yellow star: temperature from your Amankenzie Learned forecast"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg></span>';
 function paintSky(){
   const f=WX.fc,cc=(f&&f.current_conditions)||{},o=omNow();
   $('wxIco').innerHTML=o?wxIcon(omIcon(o.weather_code,o.is_day)):wxIcon(cc.icon);paintCond();
@@ -792,7 +796,7 @@ function paintSky(){
     if(t==null)return'';const i=gi(t),H=new Date(t*1000).getHours();
     const ico=i>=0&&G.weather_code[i]!=null?omIcon(G.weather_code[i],G.is_day[i]):(h?h.icon:'cloudy');
     const L=t-now<3*3600?LG.temp(t):null,tv=L!=null?L:h?h.air_temperature:(i>=0?G.temperature_2m[i]:null);
-    return`<div class="hc"><b>${L!=null?STAR:''}${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(ico)}</div><div class="ht st">${deg(tv)}</div></div>`}).join('');
+    return`<div class="hc">${L!=null?STAR:''}<b>${(H%12||12)+(H<12?' AM':' PM')}</b><div class="hi">${wxIcon(ico)}</div><div class="ht st">${deg(tv)}</div></div>`}).join('');
   requestAnimationFrame(fitWx)}
 function openSocket(gen){
   if(gen!==WX.gen||!WX.device)return;try{WX.ws&&WX.ws.close()}catch(e){}
