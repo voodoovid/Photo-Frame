@@ -238,6 +238,7 @@ html.android #wx .wx-top{gap:.45em}html.android #wind .wx-vane{gap:.5em}html.and
 html.android #clock{background:rgba(6,9,15,.55)}
 /* v4.5 wind dial and speed in their own box at the top right (top left when the clock is set to the top right) */
 #wind{position:fixed;z-index:10;top:calc(var(--sat) + 18px);right:calc(var(--sar) + 18px);font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.6);transition:opacity .5s}
+#wind .bR{justify-content:center;box-sizing:border-box}
 #wind.left{right:auto;left:calc(var(--sal) + 18px)}
 #wind.off,#bar.show~#wind{opacity:0;pointer-events:none}
 html.android #wind{top:16px;right:16px}html.android #wind.left{right:auto;left:16px}
@@ -415,7 +416,7 @@ html.android #wind{top:16px;right:16px}html.android #wind.left{right:auto;left:1
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.5';
+const VERSION='4.6';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -772,7 +773,8 @@ const LG={fc:null,at:0,busy:null,
   /* learned temperature at an hour's start time E (each learned hour covers t..t+1 h, so it sits at its half hour; in between, interpolate) */
   temp(E){if(!store.get(LS.logs)||!this.ok())return null;const H=this.fc.hourly.filter(h=>h.temp_l!=null).map(h=>({m:h.t+1800,T:h.temp_l}));
     if(H.length&&E<H[0].m&&E>=H[0].m-3600)return H[0].T;
-    for(let i=0;i<H.length-1;i++){const a=H[i],b=H[i+1];if(E>=a.m&&E<=b.m)return a.T+(b.T-a.T)*(E-a.m)/(b.m-a.m)}return null}};
+    for(let i=0;i<H.length-1;i++){const a=H[i],b=H[i+1];if(E>=a.m&&E<=b.m)return a.T+(b.T-a.T)*(E-a.m)/(b.m-a.m)}
+    const z=H[H.length-1];if(z&&E>z.m&&E<=z.m+1800)return z.T;return null}};
 setInterval(()=>{if(document.visibilityState==='visible')LG.load(false)},300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')LG.load(false)});
 const STAR='<span class="lst" title="Amankenzie Learned forecast">★</span>';
@@ -781,9 +783,10 @@ function paintSky(){
   $('wxIco').innerHTML=o?wxIcon(omIcon(o.weather_code,o.is_day)):wxIcon(cc.icon);paintCond();
   const hr=(f&&f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000,G=omFresh()?OM.j.hourly:null;
   const gi=t=>G?G.time.findIndex(x=>x===t):-1;
+  const h0=Math.floor(now/3600)*3600;   /* v4.6: slots are this clock hour + 2, 4 … 12 (3:45 PM → 5 PM first) */
   $('wxHrs').innerHTML=[2,4,6,8,10,12].map(n=>{
-    let h=hr.find(x=>x.time>=now+n*3600-1800),t=h?h.time:null;
-    if(t==null&&G){const i=G.time.findIndex(x=>x>=now+n*3600-1800);if(i>=0)t=G.time[i]}
+    let h=hr.find(x=>x.time>=h0+n*3600-60),t=h?h.time:null;
+    if(t==null&&G){const i=G.time.findIndex(x=>x>=h0+n*3600-60);if(i>=0)t=G.time[i]}
     if(t==null)return'';const i=gi(t),H=new Date(t*1000).getHours();
     const ico=i>=0&&G.weather_code[i]!=null?omIcon(G.weather_code[i],G.is_day[i]):(h?h.icon:'cloudy');
     const L=t-now<3*3600?LG.temp(t):null,tv=L!=null?L:h?h.air_temperature:(i>=0?G.temperature_2m[i]:null);
@@ -852,12 +855,16 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
   /* v3.0 Fire / Android: clock time matches the current-temp size */
   /* v3.3 all layouts: clock time matches the current-temp size */
   $('ckTime').style.fontSize=getComputedStyle($('wxTemp')).fontSize;
-  $('wind').style.fontSize=getComputedStyle(w).fontSize;   /* v4.5 wind box scales with the weather strip */
+  const wd=$('wind'),wb=wd.querySelector('.bR'),ck=$('clock');wd.style.fontSize=getComputedStyle(w).fontSize;wb.style.minWidth='';
+  /* v4.6 wind box matches the clock box: same height (vane and numbers grow to fill it) and at least the same width */
+  if(!ck.classList.contains('off')){const ch=ck.getBoundingClientRect().height;
+    for(let i=0;i<2;i++){const wh=wb.getBoundingClientRect().height;if(ch>0&&wh>0)wd.style.fontSize=(parseFloat(wd.style.fontSize)*ch/wh).toFixed(2)+'px'}
+    const cw=ck.getBoundingClientRect().width;if(wb.getBoundingClientRect().width<cw)wb.style.minWidth=cw+'px'}
   fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(WX.src==='mac'?'mac ':'')+(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
   $('clock').className=(S.clockCorner==='right'?'right ':'')+S.size+(S.showClock?'':' off');
-  $('wind').className=(S.clockCorner==='right'&&S.showClock?'left':'')+(S.vane?'':' nowind')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off')}
+  $('wind').className=(S.clockCorner==='right'&&S.showClock?'left':'')+(S.vane?'':' nowind')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx()}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
   $('ckDate').textContent=d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}
