@@ -424,7 +424,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.0';
+const VERSION='5.1';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -533,7 +533,10 @@ function load(p){ /* photos: a promise for an object URL; videos: {video,url} wi
       if(S.quality==='full'&&web)blob=await DBX.content('files/download',{path:p.id}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w2048h1536',mode:'fitone_bestfit'}).catch(()=>null);
       if(!blob)blob=await DBX.content('files/download',{path:p.id})}
-    const url=URL.createObjectURL(blob);const im=new Image();im.src=url;await im.decode();if(im.naturalHeight>im.naturalWidth)PORT.add(url);return url})();
+    const dec=async b=>{const u=URL.createObjectURL(b),im=new Image();im.src=u;try{await im.decode();return[u,im]}catch(e){URL.revokeObjectURL(u);throw e}};
+    let url,im;try{[url,im]=await dec(blob)}catch(e){ /* v5.1: too big to decode on this tablet — fall back to a smaller copy */
+      if(p.demo)throw e;[url,im]=await dec(await DBX.content('files/get_thumbnail_v2',{resource:{'.tag':'path',path:p.id},format:'jpeg',size:'w1024h768',mode:'fitone_bestfit'}))}
+    if(im.naturalHeight>im.naturalWidth)PORT.add(url);return url})();
   job.t=Date.now();show.cache.set(p.id,job);job.catch(()=>show.cache.delete(p.id));
   if(show.cache.size>8){const keep=new Set([show.hist[show.pos],show.hist[show.pos+1],show.hist[show.pos-1]].filter(Boolean).map(x=>x.id));
     for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(freeUrl).catch(()=>{})}}}
@@ -555,15 +558,20 @@ async function display(dir){
         if(cap()&&v.currentTime>=cap())done()};
       nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.toggle('port',v.videoHeight>v.videoWidth);nxt.classList.add('vid')}
     else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.classList.toggle('port',PORT.has(url));nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
-    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.pre=null;document.body.classList.toggle('vplay',!!(url&&url.video));show.fails=0;hideMessage();
+    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.pre=null;document.body.classList.toggle('vplay',!!(url&&url.video));show.fails=0;show.failSince=0;hideMessage();
     setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);ahead()}
   catch(e){if(gen!==show.gen)return;
     if(p&&p.video){const v=layers[1-show.cur].querySelector('video');v.pause(); /* this video can't play here: drop it for the rest of the session */
       show.photos=show.photos.filter(x=>x.id!==p.id);show.bag=show.bag.filter(x=>x.id!==p.id);show.cache.delete(p.id);if(!e||e.name!=='NotAllowedError')show.fails--}
-    show.fails++;
-    if(show.fails>=6){message('Photos aren’t loading','Check the internet connection, then try again.',[['Try again',()=>{show.fails=0;hideMessage();display(1)},true,'Try loading photos again']]);return}
-    show.hist.splice(show.pos,1);show.pos--;return display(1)}
+    /* v5.1: a brief Wi-Fi drop no longer burns through every retry in a second — keep the current photo up, wait a little longer each time,
+       retry on its own forever, and only show the pop-up after 3 minutes of nothing loading (it hides itself once photos come back) */
+    show.fails++;if(!show.failSince)show.failSince=Date.now();
+    show.hist.splice(show.pos,1);show.pos--;
+    if(show.fails>=6&&Date.now()-show.failSince>180000)message('Photos aren’t loading','Check the internet connection. Photo Frame keeps retrying on its own every minute.',[['Try again now',retryNow,true,'Try loading photos again right now']]);
+    show.timer=setTimeout(()=>{if(gen===show.gen)display(1)},Math.min(60000,2000*2**Math.min(show.fails-1,5)));return}
   schedule()}
+function retryNow(){show.fails=0;show.failSince=0;hideMessage();display(1)}
+window.addEventListener('online',()=>{if(show.fails&&!DEMO)retryNow()}); /* v5.1: Wi-Fi back → retry straight away */
 function schedule(){clearTimeout(show.timer);if(show.paused)return;
   const v=curVideo();if(v){ /* videos move on when they end; this only skips one that has stalled for 30 s */
     if(v.ended){show.timer=setTimeout(()=>display(1),300);return}
@@ -571,7 +579,7 @@ function schedule(){clearTimeout(show.timer);if(show.paused)return;
     let last=-1,still=0;const chk=()=>{if(v.currentTime===last){if((still+=5)>=30)return display(1)}else{still=0;last=v.currentTime}show.timer=setTimeout(chk,5000)};show.timer=setTimeout(chk,5000);return}
   show.timer=setTimeout(()=>display(1),Math.max(3,+S.interval||20)*1000)}
 function begin(){if(show.pos>=0)return;hideMessage();display(1)}
-function resetShow(){show.gen++;show.vtok++;clearTimeout(show.timer);layers.forEach(l=>{const v=l.querySelector('video');v.onended=v.ontimeupdate=null;v.pause()});show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0;show.cursor=null;show.syncing=false}
+function resetShow(){show.gen++;show.vtok++;clearTimeout(show.timer);layers.forEach(l=>{const v=l.querySelector('video');v.onended=v.ontimeupdate=null;v.pause()});show.photos=[];show.bag=[];show.hist=[];show.pos=-1;show.seq=0;show.fails=0;show.failSince=0;show.cursor=null;show.syncing=false}
 function startShow(){
   resetShow();document.body.classList.toggle('demo',DEMO);
   if(DEMO){show.photos=Array.from({length:8},(_,i)=>({id:'demo'+i,name:'Sample '+(i+1),demo:true,n:i}));hideMessage();begin();return}
