@@ -224,10 +224,10 @@ html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
 /* v3.8 my-yellow star, top left of the current-temp box, while the readings come from the Mac mini Station */
 #wxSrc{position:absolute;top:.45em;left:.55em;width:1.05em;height:1.05em;z-index:2;display:none}#wxSrc svg{width:100%;height:100%;fill:#f4b942;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}#wx.mac #wxSrc{display:block}
 .rainfx{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity 1.2s}
-.rainfx.on{opacity:.7}
+.rainfx.on{opacity:var(--rfo,.7)}
 /* v2.6: softer rain — fewer, thinner, fainter drops with no glow */
-.rainfx i{position:absolute;top:-30%;width:.1em;height:1.5em;border-radius:99px;background:linear-gradient(rgba(160,210,255,0),rgba(200,228,255,.8));animation:drop linear infinite}
-@keyframes drop{from{transform:translateY(0) rotate(8deg)}to{transform:translateY(16em) rotate(8deg)}}
+.rainfx i{position:absolute;top:-30%;width:var(--rfw,.1em);height:var(--rfh,1.5em);border-radius:99px;background:linear-gradient(rgba(160,210,255,0),rgba(200,228,255,.8));animation:drop linear infinite}
+@keyframes drop{from{transform:translateY(0) rotate(8deg)}to{transform:translateY(18em) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){.rainfx i{animation-duration:6s!important}}
 /* v2.9 Fire / Android only: tighter side spacing so the whole strip can scale up larger across the screen */
 html.android #wx{bottom:8px;gap:.3em}html.android #wx:not(.center):not(.right){left:8px}html.android #wx.right{right:8px}
@@ -422,7 +422,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.8';
+const VERSION='4.9';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -620,6 +620,8 @@ const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','
 const card=d=>d==null?'--':CARD[Math.round(((d%360)+360)%360/22.5)%16];
 const deg=v=>v==null||isNaN(v)?'--°':Math.round(v)+'°';
 /* v2.6: condition wording uses Whether (or not)'s words — Tempest's rain category while the station measures rain, otherwise the sky (Sunny, Partly cloudy, Overcast...) */
+/* v4.9: one rain scale (Tempest's categories) for the wording, the icon and the drops behind the temp: 0 very light, 1 light, 2 moderate, 3 heavy, 4 very heavy+ */
+const rainLevel=r=>r<0.25?0:r<1?1:r<4?2:r<16?3:4;
 const tpRainWord=r=>r<0.25?'Very light rain':r<1?'Light rain':r<4?'Moderate rain':r<16?'Heavy rain':r<50?'Very heavy rain':'Extreme rain';
 const SKY={'clear-day':'Sunny','clear-night':'Clear','partly-cloudy-day':'Partly cloudy','partly-cloudy-night':'Partly cloudy',cloudy:'Overcast',foggy:'Fog',rainy:'Rain','possibly-rainy-day':'Showers','possibly-rainy-night':'Showers',
   snow:'Snow','possibly-snow-day':'Snow showers','possibly-snow-night':'Snow showers',sleet:'Freezing rain','possibly-sleet-day':'Freezing rain','possibly-sleet-night':'Freezing rain',
@@ -630,17 +632,20 @@ function rainWord(rate){if(rate>0)return[tpRainWord(rate),(rate<10?rate.toFixed(
 function paintCond(){const rw=rainWord(((WX.obs&&WX.obs.precip)||0)*60),e=$('wxRate');e.textContent=rw[0];$('wxRate2').textContent=rw[1]||'\u00a0';fitCond()}
 /* shrink the wording to fit on one line under the icon (never cut off) */
 function fitCond(){const e=$('wxRate'),max=parseFloat(getComputedStyle(e.parentNode).fontSize)*8.3;e.style.fontSize='';let f=1.45;while(e.scrollWidth>max&&f>.9){f-=.05;e.style.fontSize=f.toFixed(2)+'em'}}
-function wxIcon(name){
+/* v4.9: rate (mm/h, live station rain) sets how many drops the rain icon shows and how long/thick they are */
+function wxIcon(name,rate){
   const n=(name||'cloudy'),night=/night/.test(n),k=n.replace('possibly-','').replace(/-(day|night)$/,'');
   const sun='<circle cx="32" cy="32" r="11" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="4" stroke-linecap="round"><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5"/></g>';
   const moon='<path d="M41 44a17 17 0 0 1-15-27 17 17 0 1 0 22 22 17 17 0 0 1-7 5z" fill="#dfe6f5"/>';
   const cloud=(y,f)=>`<path transform="translate(0 ${y})" d="M19 44h27a10 10 0 0 0 1-20 14 14 0 0 0-27 3 8.6 8.6 0 0 0-1 17z" fill="${f||'#eef2f7'}"/>`;
   const smallSun='<g transform="translate(12 -4) scale(.62)">'+sun+'</g>',smallMoon='<g transform="translate(18 -6) scale(.62)">'+moon+'</g>';
-  const drops=c=>`<g stroke="${c}" stroke-width="4" stroke-linecap="round"><path d="M24 46l-3 8M33 46l-3 8M42 46l-3 8"/></g>`;
+  const lv=rate>0?rainLevel(rate):-1,hv=lv>=3;
+  const DR=[['3.5','M27 46l-2 6M39 46l-2 6'],['3.5','M27 46l-2 6M39 46l-2 6'],['4','M24 46l-3 8M33 46l-3 8M42 46l-3 8'],['4','M21 45l-4 11M30 45l-4 11M39 45l-4 11M48 45l-4 11'],['4.5','M19 45l-5 14M27 45l-5 14M35 45l-5 14M43 45l-5 14M51 45l-5 14']][lv<0?2:lv];
+  const drops=c=>`<g stroke="${c}" stroke-width="${DR[0]}" stroke-linecap="round"><path d="${DR[1]}"/></g>`;
   let b;
   if(k==='clear')b=night?moon:sun;
   else if(k==='partly-cloudy')b=(night?smallMoon:smallSun)+cloud(4);
-  else if(k==='rainy')b=(/possibly/.test(n)?(night?smallMoon:smallSun):'')+cloud(-6,'#cfd8e3')+drops('#7cc4ff');
+  else if(k==='rainy')b=(/possibly/.test(n)?(night?smallMoon:smallSun):'')+cloud(hv?-8:-6,lv>=4?'#a9b5c6':hv?'#bcc7d6':'#cfd8e3')+drops(hv?'#5ab4ff':'#7cc4ff');
   else if(k==='sleet')b=cloud(-6,'#cfd8e3')+drops('#b9e3ff')+'<circle cx="46" cy="52" r="3" fill="#fff"/>';
   else if(k==='snow')b=cloud(-6,'#dfe6ee')+'<g fill="#fff"><circle cx="23" cy="49" r="3.2"/><circle cx="33" cy="54" r="3.2"/><circle cx="43" cy="49" r="3.2"/></g>';
   /* v4.1: a possible thunderstorm looks different from a real one — sun/moon peeking out, lighter cloud, smaller faded bolt */
@@ -680,10 +685,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DL.has)di
 /* rain drops behind the temp: on while the station measures rain, held 10 min so light rain doesn't flicker */
 function setRainFx(rate){const el=$('wxRainFx');if(rate>0){setRainFx.last=Date.now();setRainFx.rate=rate}
   else if(Date.now()-(setRainFx.last||0)<600000)rate=setRainFx.rate||0;
-  const n=rate>0?(rate<1?7:rate<4?12:rate<16?18:24):0;if(n===setRainFx.n)return;setRainFx.n=n;
-  if(!n){el.classList.remove('on');setTimeout(()=>{if(!setRainFx.n)el.innerHTML=''},1300);return}
-  const sp=rate<1?1.3:rate<4?1:rate<16?.8:.65;let h='';
-  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*104-2).toFixed(1)}%;animation-duration:${(sp*(.8+Math.random()*.4)).toFixed(2)}s;animation-delay:-${(Math.random()*2).toFixed(2)}s;opacity:${(.25+Math.random()*.3).toFixed(2)}"></i>`;
+  /* v4.9: heavier rain = clearly more drops, thicker, longer, faster and brighter (it used to change only slightly) */
+  const lv=rate>0?rainLevel(rate)+1:0;if(lv===setRainFx.n)return;setRainFx.n=lv;
+  if(!lv){el.classList.remove('on');setTimeout(()=>{if(!setRainFx.n)el.innerHTML=''},1300);return}
+  const [n,w,len,sp,o0,o1,all]=[[6,.08,1.2,1.4,.22,.2,.65],[10,.1,1.5,1.15,.25,.3,.7],[18,.14,2,.9,.35,.35,.75],[32,.2,2.7,.65,.5,.4,.88],[48,.26,3.3,.5,.6,.4,.95]][lv-1];
+  el.style.setProperty('--rfw',w+'em');el.style.setProperty('--rfh',len+'em');el.style.setProperty('--rfo',all);let h='';
+  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*104-2).toFixed(1)}%;animation-duration:${(sp*(.8+Math.random()*.4)).toFixed(2)}s;animation-delay:-${(Math.random()*2).toFixed(2)}s;opacity:${(o0+Math.random()*o1).toFixed(2)}"></i>`;
   el.innerHTML=h;el.classList.add('on')}
 /* v3.4: feels like worked out exactly the way Whether (or not) does it, from the station's temp, humidity and live wind,
    so both apps always show the same number (Tempest's own feels_like used a different formula and the 1-minute wind) */
@@ -699,7 +706,7 @@ function paintFeels(){const o=WX.obs;if(!o||o.air_temperature==null)return;
   $('wxFeels').textContent='('+deg(feelsCalc(o.air_temperature,rh,ms))+')'}
 function paintObs(o){ /* o: station observation, metric (wind in m/s) */
   WX.obs=o;$('wxTemp').textContent=deg(o.air_temperature);requestAnimationFrame(fitWx);
-  setRainFx((o.precip||0)*60);paintCond();
+  setRainFx((o.precip||0)*60);paintIco();paintCond();
   paintFeels();
   if(Date.now()-WX.lastRapid>(WX.src==='mac'?45000:20000))setWind(o.wind_avg==null?null:o.wind_avg*3.6,o.wind_direction,o.wind_gust==null?null:o.wind_gust*3.6);
   else if(o.wind_gust!=null)$('wxGust').textContent=Math.round(o.wind_gust*3.6)}
@@ -784,9 +791,14 @@ const LG={fc:null,at:0,busy:null,
 setInterval(()=>{if(document.visibilityState==='visible')LG.load(false)},300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')LG.load(false)});
 const STAR='<span class="lst" data-hint="Yellow star: temperature from your Amankenzie Learned forecast"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9l-5.8 3.2 1.4-6.4-4.9-4.4 6.5-.7z"/></svg></span>';
+/* v4.9: the current icon agrees with the wording — while the station measures rain it is a rain cloud sized to the rate
+   (a forecast thunderstorm or freezing rain icon is kept); otherwise the forecast sky icon as before */
+function paintIco(){const f=WX.fc,cc=(f&&f.current_conditions)||{},o=omNow(),rate=((WX.obs&&WX.obs.precip)||0)*60;
+  let ic=o?omIcon(o.weather_code,o.is_day):cc.icon;if(rate>0&&!/thunderstorm|sleet/.test(ic||''))ic='rainy';
+  const key=ic+'|'+(rate>0?rainLevel(rate):-1);if(key===paintIco.k)return;paintIco.k=key;$('wxIco').innerHTML=wxIcon(ic,rate)}
 function paintSky(){
   const f=WX.fc,cc=(f&&f.current_conditions)||{},o=omNow();
-  $('wxIco').innerHTML=o?wxIcon(omIcon(o.weather_code,o.is_day)):wxIcon(cc.icon);paintCond();
+  paintIco();paintCond();
   const hr=(f&&f.forecast&&f.forecast.hourly)||[],now=Date.now()/1000,G=omFresh()?OM.j.hourly:null;
   const gi=t=>G?G.time.findIndex(x=>x===t):-1;
   const h0=Math.floor(now/3600)*3600;   /* v4.6: slots are this clock hour + 2, 4 … 12 (3:45 PM → 5 PM first) */
@@ -809,7 +821,7 @@ setInterval(liveTag,5000);
 /* wind watchdog: Tempest sends wind every 3 s; if nothing arrives for 15 s the link has stalled, so reconnect */
 setInterval(()=>{if(DEMO||WX.src==='mac'||!WX.device||!WX.ws||document.visibilityState!=='visible')return;
   const last=Math.max(WX.lastRapid||0,WX.wsAt||0);if(Date.now()-last>15000){WX.wsAt=Date.now();openSocket(WX.gen)}},5000);
-function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];WX.macTimers.forEach(clearInterval);WX.macTimers=[];WX.src='tempest';WX.macFail=0;WX.windAt=0;$('wx').classList.remove('mac');try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0;setRainFx.last=0;setRainFx(0)}
+function stopWeather(){WX.gen++;WX.timers.forEach(clearInterval);WX.timers=[];WX.macTimers.forEach(clearInterval);WX.macTimers=[];WX.src='tempest';WX.macFail=0;WX.windAt=0;$('wx').classList.remove('mac');try{WX.ws&&WX.ws.close()}catch(e){}WX.ws=null;WX.obs=null;WX.fc=null;WX.lastRapid=0;setRainFx.last=0;setRainFx(0);paintIco.k=null}
 async function startWeather(){
   stopWeather();const gen=WX.gen;paintWxVisible();
   if(DEMO){demoWeather(gen);return}
