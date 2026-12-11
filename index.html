@@ -167,6 +167,8 @@ html.android #clock{top:16px;left:16px}
 html.android #clock.right{left:auto;right:16px}
 html.android .wx-temp{letter-spacing:-.02em}
 html.android .pop{background:rgba(20,25,35,.97)}
+/* v5.0 Fire: while a video plays, no live blur behind the boxes (it re-blurs every video frame and made playback stutter); same colours and transparency */
+html.android body.vplay #wx,html.android body.vplay #clock,html.android body.vplay #wx .blk,html.android body.vplay #wind .blk{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* ---- v2.0 bottom strip: taller current-weather and wind blocks at each end, middle info strip between ---- */
 #wx{display:flex;align-items:flex-end;gap:.45em;padding:0;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html #wx.center{left:50%;right:auto;transform:translateX(-50%)}
@@ -422,7 +424,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='4.9';
+const VERSION='5.0';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -509,7 +511,12 @@ function pick(){
   return show.photos[show.seq++%show.photos.length]}
 function ahead(){while(show.hist.length<show.pos+2){const p=pick();if(!p)break;show.hist.push(p)}const n=show.hist[show.pos+1];if(!n)return;
   const gen=show.gen,pos=show.pos;load(n).then(r=>{ /* start buffering the next video in the hidden layer once the cross-fade is done */
-    if(!r||!r.video)return;setTimeout(()=>{if(gen!==show.gen||pos!==show.pos)return;const v=layers[1-show.cur].querySelector('video');if(v.src!==r.url){v.src=r.url;v.load()}},1700)}).catch(()=>{})}
+    if(!r||!r.video)return;setTimeout(()=>{if(gen!==show.gen||pos!==show.pos)return;
+      /* v5.0 Fire: don't stream two videos at once — buffer the next one only in the last 12 s of the one playing */
+      if(FIRE_DEV&&curVideo()){show.pre={gen,pos,url:r.url};return}
+      preVid(r.url)},1700)}).catch(()=>{})}
+const FIRE_DEV=document.documentElement.classList.contains('android');
+function preVid(u){show.pre=null;const v=layers[1-show.cur].querySelector('video');if(v.src!==u){v.src=u;v.load()}}
 function curVideo(){const L=layers[show.cur],p=show.hist[show.pos];return p&&p.video&&L.classList.contains('vid')?L.querySelector('video'):null}
 function playVideo(v){ /* resolves once the video is really playing; tries sound first if wanted, then falls back to muted */
   const go=async()=>{v.muted=!S.vidSound;try{await v.play()}catch(e){if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;await v.play()}else throw e}};
@@ -543,10 +550,12 @@ async function display(dir){
       await playVideo(v);if(gen!==show.gen||show.hist[show.pos]!==p){v.pause();return}
       if(show.paused)v.pause();
       const tok=show.vtok,cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
-      v.onended=done;v.ontimeupdate=()=>{if(cap()&&v.currentTime>=cap())done()};
+      v.onended=done;v.ontimeupdate=()=>{const end=cap()?Math.min(cap(),v.duration||1e9):v.duration;
+        if(show.pre&&show.pre.gen===show.gen&&show.pre.pos===show.pos&&end-v.currentTime<12)preVid(show.pre.url);
+        if(cap()&&v.currentTime>=cap())done()};
       nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.toggle('port',v.videoHeight>v.videoWidth);nxt.classList.add('vid')}
     else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.classList.toggle('port',PORT.has(url));nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
-    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.fails=0;hideMessage();
+    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.pre=null;document.body.classList.toggle('vplay',!!(url&&url.video));show.fails=0;hideMessage();
     setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);ahead()}
   catch(e){if(gen!==show.gen)return;
     if(p&&p.video){const v=layers[1-show.cur].querySelector('video');v.pause(); /* this video can't play here: drop it for the rest of the session */
@@ -679,7 +688,10 @@ function dialDraw(now,dt){
   const gf=dlFrac(g);
   if(g>v+.5&&gf>.02){const a=gf*2*Math.PI-Math.PI/2;gt.setAttribute('x1',(50+21*Math.cos(a)).toFixed(2));gt.setAttribute('y1',(50+21*Math.sin(a)).toFixed(2));
     gt.setAttribute('x2',(50+31*Math.cos(a)).toFixed(2));gt.setAttribute('y2',(50+31*Math.sin(a)).toFixed(2));gt.setAttribute('opacity','1')}else gt.setAttribute('opacity','0')}
-function dialFrame(now){if(document.hidden){DL.run=false;return}const dt=Math.min(.1,(now-DL.last)/1000);DL.last=now;dialDraw(now,dt);requestAnimationFrame(dialFrame)}
+function dialFrame(now){if(document.hidden){DL.run=false;return}
+  /* v5.0 Fire: while a video plays, redraw the dial about 12 times a second instead of 60 so the video gets the processor */
+  if(FIRE_DEV&&document.body.classList.contains('vplay')&&now-DL.last<80){requestAnimationFrame(dialFrame);return}
+  const dt=Math.min(.1,(now-DL.last)/1000);DL.last=now;dialDraw(now,dt);requestAnimationFrame(dialFrame)}
 function dialStart(){if(DL.run)return;DL.run=true;DL.last=performance.now();dialDraw(DL.last,0);requestAnimationFrame(dialFrame)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DL.has)dialStart()});
 /* rain drops behind the temp: on while the station measures rain, held 10 min so light rain doesn't flicker */
