@@ -302,9 +302,10 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
       <div class="fld"><label>Photo fit</label><div class="seg" id="oFit"><button data-v="fit" data-hint="Show the whole photo over a soft blurred backdrop">Whole photo</button><button data-v="fill" data-hint="Landscape photos fill the screen (edges cropped); portrait photos stay whole">Fill screen</button></div></div>
       <div class="fld"><label>All photos</label><div><button class="btn" id="galOpen" data-hint="See every photo and video in the slideshow and tap one to show it now">Show all photos</button></div></div>
       <div class="fld"><label>Include videos</label><div><button class="sw" id="oVid" data-hint="Play videos from your Dropbox folder along with the photos"></button></div></div>
+      <div class="fld"><label>Videos only</label><div><button class="sw" id="oVOnly" data-hint="Play only the videos from your Dropbox folder, no photos"></button></div></div>
       <div class="fld"><label>Video sound</label><div><button class="sw" id="oVSnd" data-hint="Play videos with sound. If the tablet blocks it, tap the screen once to turn sound on"></button></div></div>
       <div class="fld"><label>Longest video</label><div class="seg" id="oVMax"><button data-v="0" data-hint="Play each video to the end">Full</button><button data-v="30" data-hint="Move on after 30 seconds of a video">30 s</button><button data-v="60" data-hint="Move on after 1 minute of a video">1 min</button><button data-v="120" data-hint="Move on after 2 minutes of a video">2 min</button></div></div>
-      <div class="fld"><label>Video check</label><div><button class="sw" id="oVChk" data-hint="Show each video's size and dropped frames at the top: green = plays smoothly, red = too big or stuttering"></button></div></div>
+      <div class="fld"><label>Video check</label><div><button class="sw" id="oVChk" data-hint="Play only videos and show each one's size and dropped frames at the top: green = plays smoothly, red = too big or stuttering"></button></div></div>
       <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
     </section>
     <section>
@@ -433,11 +434,11 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.2';
+const VERSION='5.3';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0',vidCheck:false},JSON.parse(store.get(LS.set)||'{}'));
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0',vidCheck:false,vidOnly:false},JSON.parse(store.get(LS.set)||'{}'));
 const saveS=()=>store.set(LS.set,JSON.stringify(S));
 let DEMO=new URLSearchParams(location.search).has('demo');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -475,7 +476,9 @@ const DBX={access:null,exp:0,
 function dbxErr(status,text){if(/not_found/.test(text))return'Folder not found in Dropbox';if(/missing_scope|not permitted/.test(text))return'Dropbox app is missing a permission (files.metadata.read / files.content.read)';return'Dropbox error '+status}
 const normPath=p=>{p=(p||'').trim().replace(/\/+$/,'');if(p&&p[0]!=='/')p='/'+p;return p};
 const IMG_RE=/\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i,VID_RE=/\.(mp4|m4v|mov|webm)$/i;
-const isMedia=e=>e['.tag']==='file'&&(IMG_RE.test(e.name)||(S.videos&&VID_RE.test(e.name)));
+/* v5.3: Videos only (or Video check on) = play just the videos, no photos */
+const vidsOnly=()=>!!(S.vidOnly||S.vidCheck);
+const isMedia=e=>e['.tag']==='file'&&(vidsOnly()?VID_RE.test(e.name):(IMG_RE.test(e.name)||(S.videos&&VID_RE.test(e.name))));
 const toItem=e=>({id:e.id,name:e.name,path:e.path_lower,size:e.size,video:VID_RE.test(e.name)});
 /* PKCE sign-in with no redirect: Dropbox shows a code, the user pastes it here. */
 const b64url=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -508,7 +511,7 @@ async function listPhotos(gen){
       if(first&&show.photos.length&&S.shuffle){first=false;begin()}
       if(!j.has_more)break;j=await DBX.rpc('files/list_folder/continue',{cursor:j.cursor})}
     if(gen!==show.gen)return;show.cursor=j.cursor;watchFolder(gen);show.photos.sort((a,b)=>a.path<b.path?-1:1);
-    if(!show.photos.length)message('No photos found','That Dropbox folder has no photos or videos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
+    if(!show.photos.length)message(vidsOnly()?'No videos found':'No photos found',vidsOnly()?'That Dropbox folder has no videos in it. Turn off Videos only and Video check in Settings, or pick a different folder in Setup.':'That Dropbox folder has no photos or videos in it. Pick a different folder in Setup.',[['Setup',openSetup,true,'Open Setup to pick a folder']]);
     else if(show.pos<0)begin()}
   catch(e){if(gen===show.gen&&show.pos<0)message('Can’t reach Dropbox',e.message,[['Try again',startShow,true,'Try loading the photos again'],['Setup',openSetup,false,'Open Setup']])}
   finally{if(gen===show.gen)show.listing=false}}
@@ -934,7 +937,7 @@ function paintSettings(){
   paintMac();
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
-  sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');sw('oVChk','vidCheck',applyVChk);
+  sw('oVid','videos',()=>{if(!S.videos&&S.vidOnly){S.vidOnly=false;saveS();$('oVOnly').classList.remove('on')}startShow()});sw('oVOnly','vidOnly',()=>{if(S.vidOnly&&!S.videos){S.videos=true;saveS();$('oVid').classList.add('on')}startShow()});sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');sw('oVChk','vidCheck',()=>{applyVChk();startShow()});
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','wxPos',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · live weather: '+(WX.src==='mac'?'Mac mini Station ★':'Tempest online'+(macAddr()&&WX.macWhy?' (Mac mini: '+WX.macWhy+')':''))+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
