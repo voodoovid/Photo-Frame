@@ -148,6 +148,13 @@ select option{color:#000}
 #fbList button{height:44px;text-align:left;justify-content:flex-start}
 #confirm .pop{width:min(420px,100%)}#confirm .body{padding:20px}
 .ver{font-size:13px;text-align:center;padding-top:14px}
+/* v5.2 Fire: during video, no blurred backdrop layer and no animated rain drops on top of the video */
+html.android body.vplay .layer .bg{filter:none!important}
+html.android body.vplay .rainfx{display:none!important}
+/* v5.2 video check tag */
+#vchk{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;display:none;padding:6px 14px;border-radius:99px;font:600 15px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
+body.vchk.vplay #vchk{display:block}
+#vchk.ok{background:rgba(30,140,70,.85)}#vchk.bad{background:rgba(190,40,40,.88)}
 #tip{position:fixed;z-index:99;background:rgba(15,18,26,.96);border:1px solid var(--line);color:#fff;font-size:13px;font-weight:500;padding:6px 10px;border-radius:9px;pointer-events:none;opacity:0;transition:opacity .15s;max-width:260px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 #tip.show{opacity:1}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 76px);transform:translateX(-50%);z-index:60;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:12px 20px;border-radius:14px;font-size:16px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -258,6 +265,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 <body>
 <div id="stage"><div class="layer" id="L0"><div class="bg"></div><img alt=""><video muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div><div class="layer" id="L1"><div class="bg"></div><img alt=""><video muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div></div>
 
+<div id="vchk"></div>
 <div id="msg"><div class="card"><h2 id="msgT">Photo Frame</h2><p id="msgP"></p><div class="row" id="msgB"></div></div></div>
 
 <div id="bar">
@@ -296,6 +304,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
       <div class="fld"><label>Include videos</label><div><button class="sw" id="oVid" data-hint="Play videos from your Dropbox folder along with the photos"></button></div></div>
       <div class="fld"><label>Video sound</label><div><button class="sw" id="oVSnd" data-hint="Play videos with sound. If the tablet blocks it, tap the screen once to turn sound on"></button></div></div>
       <div class="fld"><label>Longest video</label><div class="seg" id="oVMax"><button data-v="0" data-hint="Play each video to the end">Full</button><button data-v="30" data-hint="Move on after 30 seconds of a video">30 s</button><button data-v="60" data-hint="Move on after 1 minute of a video">1 min</button><button data-v="120" data-hint="Move on after 2 minutes of a video">2 min</button></div></div>
+      <div class="fld"><label>Video check</label><div><button class="sw" id="oVChk" data-hint="Show each video's size and dropped frames at the top: green = plays smoothly, red = too big or stuttering"></button></div></div>
       <div class="fld"><label>Photo quality</label><div class="seg" id="oQual"><button data-v="std" data-hint="Fast, screen-sized copies (recommended)">Standard</button><button data-v="full" data-hint="Original files: sharper but slower to load">Original</button></div></div>
     </section>
     <section>
@@ -424,11 +433,11 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.1';
+const VERSION='5.2';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0'},JSON.parse(store.get(LS.set)||'{}'));
+const S=Object.assign({folder:'',recursive:true,interval:20,shuffle:true,fit:'fit',quality:'std',wxPos:'center',size:'m',showWx:true,vane:true,showDays:false,showClock:true,clockCorner:'left',videos:true,vidSound:false,vidMax:'0',vidCheck:false},JSON.parse(store.get(LS.set)||'{}'));
 const saveS=()=>store.set(LS.set,JSON.stringify(S));
 let DEMO=new URLSearchParams(location.search).has('demo');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -551,6 +560,7 @@ async function display(dir){
     if(url&&url.video){
       if(v.src!==url.url)v.src=url.url;try{v.currentTime=0}catch(e){}
       await playVideo(v);if(gen!==show.gen||show.hist[show.pos]!==p){v.pause();return}
+      v._q0=vq(v);
       if(show.paused)v.pause();
       const tok=show.vtok,cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
       v.onended=done;v.ontimeupdate=()=>{const end=cap()?Math.min(cap(),v.duration||1e9):v.duration;
@@ -924,10 +934,19 @@ function paintSettings(){
   paintMac();
   $('oInt').value=String(S.interval);
   sw('oShuf','shuffle',()=>{show.bag=[];show.hist.length=show.pos+1});sw('oRec','recursive',startShow);sw('oWx','showWx',paintWxVisible);
-  sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');
+  sw('oVid','videos',startShow);sw('oVSnd','vidSound',()=>{const v=curVideo();if(v)v.muted=!S.vidSound});seg('oVMax','vidMax');sw('oVChk','vidCheck',applyVChk);
   seg('oFit','fit',applyFit);seg('oQual','quality',()=>{show.cache.clear();show.hist.length=show.pos+1});seg('oCorner','wxPos',paintWxVisible);seg('oSize','size',paintWxVisible);sw('oWind','vane',paintWxVisible);sw('oDays','showDays',paintWxVisible);sw('oClock','showClock',paintWxVisible);seg('oCkCorner','clockCorner',paintWxVisible);
   const lay={ipad:'iPad layout',android:'Fire / Android tablet layout',desktop:'Desktop layout'}[document.documentElement.className]||'';$('verSet').textContent='Photo Frame (v'+VERSION+') · '+lay+' · live weather: '+(WX.src==='mac'?'Mac mini Station ★':'Tempest online'+(macAddr()&&WX.macWhy?' (Mac mini: '+WX.macWhy+')':''))+' · token and sign-in are stored on this device only'}
 const applyFit=()=>document.body.classList.toggle('fill',S.fit==='fill');
+/* v5.2 video check: size + dropped frames for the video playing; green = smooth, red = too big for this tablet or dropping frames */
+function vq(v){try{const q=v.getVideoPlaybackQuality();return{d:q.droppedVideoFrames,t:q.totalVideoFrames}}catch(e){return{d:0,t:0}}}
+function applyVChk(){document.body.classList.toggle('vchk',!!S.vidCheck);paintVChk()}
+function paintVChk(){const e=$('vchk');if(!S.vidCheck)return;const v=curVideo();if(!v||!v.videoWidth){e.className='';e.textContent='Video check: waiting…';return}
+  const q=vq(v),b=v._q0||{d:0,t:0},t=q.t-b.t,d=q.d-b.d,pct=t>0?d/t*100:0,big=Math.max(v.videoWidth,v.videoHeight)>1920,bad=big||(t>60&&pct>=3);
+  e.className=t>60||big?(bad?'bad':'ok'):'';
+  e.textContent=v.videoWidth+'×'+v.videoHeight+' · dropped '+d+' of '+t+' frames ('+pct.toFixed(1)+'%)'+(big?' · FAIL: bigger than 1080p':t>60?(bad?' · FAIL: stuttering':' · PASS'):' · checking…')}
+setInterval(()=>{if(S.vidCheck&&document.body.classList.contains('vplay'))paintVChk()},1000);
+setTimeout(applyVChk,0);
 function openSettings(){hideReveals();paintSettings();$('settings').classList.add('show');hideBar()}
 function openSetup(){openSettings();$('setup').classList.add('show')}
 $('setupOpen').onclick=()=>{hideReveals();paintSettings();$('setup').classList.add('show')};
