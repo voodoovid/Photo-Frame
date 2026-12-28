@@ -438,7 +438,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.4';
+const VERSION='5.5';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -911,7 +911,8 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
     if(need>0&&r.height>0){const k=Math.min(room*.98/need,innerHeight*.45/r.height);if(k>1.02)w.style.fontSize=(parseFloat(getComputedStyle(w).fontSize)*k).toFixed(2)+'px'}}
   /* v3.0 Fire / Android: clock time matches the current-temp size */
   /* v3.3 all layouts: clock time matches the current-temp size */
-  $('ckTime').style.fontSize=getComputedStyle($('wxTemp')).fontSize;
+  /* v5.5 the current box grew in v5.4 but the clock (and the wind box, which follows it) keep their v5.3 size */
+  $('ckTime').style.fontSize=(parseFloat(getComputedStyle($('wxTemp')).fontSize)/(document.documentElement.classList.contains('android')?1.18:1.2)).toFixed(2)+'px';
   const wd=$('wind'),wb=wd.querySelector('.bR'),ck=$('clock');wd.style.fontSize=getComputedStyle(w).fontSize;wb.style.minWidth='';
   /* v4.6 wind box matches the clock box: same height (vane and numbers grow to fill it) and at least the same width */
   if(!ck.classList.contains('off')){const ch=ck.getBoundingClientRect().height;
