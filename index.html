@@ -263,6 +263,8 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 #wx .bL{font-size:1.24em;padding:.65em 1em}html.android #wx .bL{padding:.55em .6em}
 #wx .wx-rain .v{font-size:1.7em}#wx .wx-rain .r2{font-size:1.2em}
 #wx .wc.hrs{gap:1.15em}#wx .wc{padding:0 .8em}html.android #wx .wc.hrs{gap:.45em}html.android #wx .wc{padding:0 .4em}
+/* v5.6 tighter sides in the wind box so the dial stays as large as possible */
+html #wind .bR{padding:.5em .7em}html #wind .wx-vane{gap:.45em}html #wind .vt{min-width:0}
 @media (max-width:600px){.fld{grid-template-columns:1fr;gap:4px}#wx,#clock,#wind{font-size:11px}}
 </style>
 </head>
@@ -438,7 +440,7 @@ html:not(.android) #wx .blk,html:not(.android) #wind .blk{background:rgba(10,14,
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.5';
+const VERSION='5.6';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -902,6 +904,16 @@ function demoWeather(gen){
     hourly:Array.from({length:16},(_,i)=>({time:Math.ceil(t/3600)*3600+i*3600,air_temperature:7+Math.sin(i/2)*2,precip_probability:[70,60,45,30,20,10,10,5,5,10,20,30,30,25,20,15][i],precip:i<2?.6:0,icon:ic[i%6],wind_avg:12+i,wind_direction_cardinal:'SSW'}))}});
   let sp=12,dir=200;WX.timers.push(setInterval(()=>{if(gen!==WX.gen)return;sp=Math.max(2,Math.min(30,sp+(Math.random()-.5)*4));dir+=(Math.random()-.5)*24;WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()},3000));
   WX.lastRapid=Date.now();setWind(sp,dir,22);liveTag()}
+/* v5.6 wind box = exactly the clock box's width and height; the dial and numbers scale together to fit inside it.
+   Sized for the widest usual reading (9.9 km/h, WNW) so nothing jumps as the wind changes. */
+function fitWind(){const wd=$('wind'),wb=wd.querySelector('.bR'),ck=$('clock'),sp=$('wxWind'),di=$('wxDir');
+  if(wd.classList.contains('off')||wd.classList.contains('nowind'))return;
+  wd.style.fontSize=getComputedStyle($('wx')).fontSize;wb.style.width=wb.style.height='';
+  if(ck.classList.contains('off'))return;
+  const c=ck.getBoundingClientRect(),s0=sp.textContent,d0=di.textContent;if(!(c.width>0&&c.height>0))return;
+  if(!(parseFloat(s0)>=100))sp.textContent='9.9';di.textContent='WNW';
+  for(let i=0;i<3;i++){const b=wb.getBoundingClientRect();wd.style.fontSize=(parseFloat(wd.style.fontSize)*Math.min(c.width/b.width,c.height/b.height)).toFixed(2)+'px'}
+  sp.textContent=s0;di.textContent=d0;wb.style.width=c.width+'px';wb.style.height=c.height+'px'}
 /* shrink the strip just enough to always fit the screen width */
 function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(document.documentElement.classList.contains('android')?16:36);
   for(let i=0;i<4;i++){const need=Math.max(w.scrollWidth,w.getBoundingClientRect().width);if(need<=room)break;
@@ -913,11 +925,7 @@ function fitWx(){const w=$('wx');w.style.fontSize='';const room=innerWidth-(docu
   /* v3.3 all layouts: clock time matches the current-temp size */
   /* v5.5 the current box grew in v5.4 but the clock (and the wind box, which follows it) keep their v5.3 size */
   $('ckTime').style.fontSize=(parseFloat(getComputedStyle($('wxTemp')).fontSize)/(document.documentElement.classList.contains('android')?1.18:1.2)).toFixed(2)+'px';
-  const wd=$('wind'),wb=wd.querySelector('.bR'),ck=$('clock');wd.style.fontSize=getComputedStyle(w).fontSize;wb.style.minWidth='';
-  /* v4.6 wind box matches the clock box: same height (vane and numbers grow to fill it) and at least the same width */
-  if(!ck.classList.contains('off')){const ch=ck.getBoundingClientRect().height;
-    for(let i=0;i<2;i++){const wh=wb.getBoundingClientRect().height;if(ch>0&&wh>0)wd.style.fontSize=(parseFloat(wd.style.fontSize)*ch/wh).toFixed(2)+'px'}
-    const cw=ck.getBoundingClientRect().width;if(wb.getBoundingClientRect().width<cw)wb.style.minWidth=cw+'px'}
+  fitWind();
   fitCond()}
 addEventListener('resize',()=>requestAnimationFrame(fitWx));
 function paintWxVisible(){$('wx').className=(WX.src==='mac'?'mac ':'')+(S.wxPos==='right'?'right ':S.wxPos==='center'?'center ':'')+S.size+(S.vane?' wind':'')+(S.showDays?' days':'')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx();
@@ -925,7 +933,7 @@ function paintWxVisible(){$('wx').className=(WX.src==='mac'?'mac ':'')+(S.wxPos=
   $('wind').className=(S.clockCorner==='right'&&S.showClock?'left':'')+(S.vane?'':' nowind')+((S.showWx&&(DEMO||store.get(LS.tok)))?'':' off');fitWx()}
 function tick(){const d=new Date(),h=d.getHours(),k=h+':'+d.getMinutes();if(tick.k===k)return;tick.k=k;
   $('ckTime').innerHTML=(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+(h<12?'AM':'PM')+'</small>';
-  $('ckDate').textContent=d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}
+  $('ckDate').textContent=d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'});if(tick.w!==h){tick.w=h;requestAnimationFrame(fitWind)}}
 setInterval(tick,1000);tick();
 
 /* ================= Settings ================= */
