@@ -26,6 +26,9 @@ button,input,select{font:inherit;color:inherit}
 #stage{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 0%,#1d2a44 0%,#0b101b 60%,#05070c 100%)}
 .layer{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;overflow:hidden}
 .layer.on{opacity:1}
+/* v5.7 swipes belong to the app: without this the tablet's browser cancels them */
+#stage,#wx,#wind,#clock,#msg,#bar{touch-action:none}
+.layer img{-webkit-user-drag:none}
 .layer .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(34px) brightness(.5) saturate(1.15)}
 .layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;background:transparent}
@@ -440,7 +443,7 @@ html #wind .bR{padding:.5em .7em}html #wind .wx-vane{gap:.45em}html #wind .vt{mi
 'use strict';
 /* Photo Frame — nothing private lives in this file. The Tempest token and the Dropbox
    app key / sign-in are typed into Settings and kept in this device's own storage only. */
-const VERSION='5.6';
+const VERSION='5.7';
 const LS={mac:'pf_mac_addr',tok:'pf_tempest_token',key:'pf_dbx_key',ref:'pf_dbx_refresh',ver:'pf_dbx_verifier',set:'pf_settings',logs:'pf_logs_token',loc:'pf_station_loc',om:'pf_om_cache'};
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -528,8 +531,8 @@ function pick(){
     return show.bag.pop()}
   return show.photos[show.seq++%show.photos.length]}
 function ahead(){while(show.hist.length<show.pos+2){const p=pick();if(!p)break;show.hist.push(p)}const n=show.hist[show.pos+1];if(!n)return;
-  const gen=show.gen,pos=show.pos;load(n).then(r=>{ /* start buffering the next video in the hidden layer once the cross-fade is done */
-    if(!r||!r.video)return;setTimeout(()=>{if(gen!==show.gen||pos!==show.pos)return;
+  const gen=show.gen,pos=show.pos,tk=show.vtok;load(n).then(r=>{ /* start buffering the next video in the hidden layer once the cross-fade is done */
+    if(!r||!r.video)return;setTimeout(()=>{if(gen!==show.gen||pos!==show.pos||tk!==show.vtok)return;
       /* v5.0 Fire: don't stream two videos at once — buffer the next one only in the last 12 s of the one playing */
       if(FIRE_DEV&&curVideo()){show.pre={gen,pos,url:r.url};return}
       preVid(r.url)},1700)}).catch(()=>{})}
@@ -560,26 +563,35 @@ function load(p){ /* photos: a promise for an object URL; videos: {video,url} wi
     for(const [id,j] of show.cache){if(show.cache.size<=8)break;if(!keep.has(id)){show.cache.delete(id);j.then(freeUrl).catch(()=>{})}}}
   return job}
 const PORT=new Set(); /* object URLs of portrait photos */
-async function display(dir){
+/* v5.7: always keep one item ready behind the current one, so a swipe right works from the very first photo */
+function behind(){if(show.pos!==0||show.photos.length<2)return null;
+  const c=show.hist[0],L=show.photos,i=L.findIndex(x=>x.id===c.id);let p;
+  if(S.shuffle||i<0){const o=L.filter(x=>x.id!==c.id);p=o[Math.floor(Math.random()*o.length)]}else p=L[(i-1+L.length)%L.length];
+  if(!p)return null;show.hist.unshift(p);show.pos=1;return p}
+function slide(nxt,old,dir){[nxt,old].forEach(l=>{if(l._sl){l._sl.cancel();l._sl=null}l.style.transition=dir?'none':''});
+  if(!dir||!nxt.animate)return;const o={duration:380,easing:'cubic-bezier(.22,.7,.25,1)'};
+  nxt._sl=nxt.animate([{transform:'translateX('+dir*100+'%)'},{transform:'none'}],o);
+  old._sl=old.animate([{transform:'none',opacity:1},{transform:'translateX('+-dir*100+'%)',opacity:1}],o)}
+async function display(dir,swipe){
   const gen=show.gen;clearTimeout(show.timer);
   if(dir<0){if(show.pos<=0){schedule();return}show.pos--}else{ahead();if(show.pos+1>=show.hist.length){schedule();return}show.pos++}
-  const p=show.hist[show.pos];
-  try{const url=await load(p);if(gen!==show.gen)return;
-    const nxt=layers[1-show.cur],v=nxt.querySelector('video');show.vtok++;
-    if(url&&url.video){
+  const p=show.hist[show.pos],tok=++show.vtok; /* v5.7: a newer swipe makes this one stale */
+  try{const url=await load(p);if(gen!==show.gen||tok!==show.vtok)return;
+    const nxt=layers[1-show.cur],v=nxt.querySelector('video');
+    if(url&&url.video){clearTimeout(nxt._quiet);
       if(v.src!==url.url)v.src=url.url;try{v.currentTime=0}catch(e){}
-      await playVideo(v);if(gen!==show.gen||show.hist[show.pos]!==p){v.pause();return}
+      await playVideo(v);if(gen!==show.gen||tok!==show.vtok){v.pause();return}
       v._q0=vq(v);
       if(show.paused)v.pause();
-      const tok=show.vtok,cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
+      const cap=()=>+S.vidMax||0,done=()=>{if(tok===show.vtok&&!show.paused)display(1)};
       v.onended=done;v.ontimeupdate=()=>{const end=cap()?Math.min(cap(),v.duration||1e9):v.duration;
-        if(show.pre&&show.pre.gen===show.gen&&show.pre.pos===show.pos&&end-v.currentTime<12)preVid(show.pre.url);
+        if(tok===show.vtok&&show.pre&&show.pre.gen===show.gen&&show.pre.pos===show.pos&&end-v.currentTime<12)preVid(show.pre.url);
         if(cap()&&v.currentTime>=cap())done()};
       nxt.querySelector('.bg').style.backgroundImage='none';nxt.classList.toggle('port',v.videoHeight>v.videoWidth);nxt.classList.add('vid')}
     else{v.onended=v.ontimeupdate=null;v.pause();nxt.classList.remove('vid');nxt.classList.toggle('port',PORT.has(url));nxt.querySelector('img').src=url;nxt.querySelector('.bg').style.backgroundImage='url("'+url+'")'}
-    const old=layers[show.cur];nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.pre=null;document.body.classList.toggle('vplay',!!(url&&url.video));show.fails=0;show.failSince=0;hideMessage();
-    setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);ahead()}
-  catch(e){if(gen!==show.gen)return;
+    const old=layers[show.cur];slide(nxt,old,swipe?(dir<0?-1:1):0);nxt.classList.add('on');old.classList.remove('on');show.cur=1-show.cur;show.pre=null;document.body.classList.toggle('vplay',!!(url&&url.video));show.fails=0;show.failSince=0;hideMessage();
+    old._quiet=setTimeout(()=>{if(layers[show.cur]!==old){const ov=old.querySelector('video');ov.onended=ov.ontimeupdate=null;ov.pause()}},1500);const b=behind();ahead();if(b)load(b).catch(()=>{})}
+  catch(e){if(gen!==show.gen||tok!==show.vtok)return;
     if(p&&p.video){const v=layers[1-show.cur].querySelector('video');v.pause(); /* this video can't play here: drop it for the rest of the session */
       show.photos=show.photos.filter(x=>x.id!==p.id);show.bag=show.bag.filter(x=>x.id!==p.id);show.cache.delete(p.id);if(!e||e.name!=='NotAllowedError')show.fails--}
     /* v5.1: a brief Wi-Fi drop no longer burns through every retry in a second — keep the current photo up, wait a little longer each time,
@@ -1111,11 +1123,13 @@ $('bSet').onclick=openSettings;
 $('bPrev').onclick=()=>{showBar();display(-1)};$('bNext').onclick=()=>{showBar();display(1)};
 $('bPlay').onclick=()=>{show.paused=!show.paused;playIcon();toast(show.paused?'Paused':'Playing');showBar();const v=curVideo();if(v&&show.paused)v.pause();schedule()};
 $('bWx').onclick=()=>{S.showWx=!S.showWx;saveS();paintWxVisible();showBar()};
-(function(){let sx=0,sy=0,st=0;const stage=$('stage');
-  const down=e=>{sx=e.clientX;sy=e.clientY;st=Date.now()};
-  const up=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-st<900){display(dx<0?1:-1);return}
-    if(Math.abs(dx)<12&&Math.abs(dy)<12){$('bar').classList.contains('show')?hideBar():showBar()}};
-  [stage,$('wx'),$('wind'),$('msg')].forEach(el=>{el.addEventListener('pointerdown',down);el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;up(e)})})})();
+/* v5.7: swipe left = next, swipe right = previous (photos and videos), anywhere on the screen; a tap shows or hides the top bar */
+(function(){let sx=0,sy=0,id=null;
+  const down=e=>{if(!e.isPrimary){id=null;return}id=e.pointerId;sx=e.clientX;sy=e.clientY}; /* a second finger cancels the swipe */
+  const up=e=>{if(e.pointerId!==id)return;id=null;if(e.target.closest('button'))return;const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){if(show.pos>=0)display(dx<0?1:-1,true);return}
+    if(Math.abs(dx)<12&&Math.abs(dy)<12&&!e.target.closest('#bar')){$('bar').classList.contains('show')?hideBar():showBar()}};
+  [$('stage'),$('wx'),$('wind'),$('clock'),$('msg'),$('bar')].forEach(el=>{el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{id=null})})})();
 document.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!document.querySelector('.veil.show')&&e.movementX+e.movementY!==0)showBar()});
 document.addEventListener('keydown',e=>{if(document.querySelector('.veil.show'))return;if(e.key==='ArrowRight')display(1);else if(e.key==='ArrowLeft')display(-1);else if(e.key===' ')$('bPlay').onclick()});
 let lock=null;async function keepAwake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
